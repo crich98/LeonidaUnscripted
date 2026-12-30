@@ -1,4 +1,4 @@
-# Leonida Unscripted — v0.6.1
+# Leonida Unscripted — v0.6.3
 
 ## v0.5.6 — Atlas-first navigation and smart map density
 
@@ -144,3 +144,13 @@ Cloudflare continuous deployment enabled.
 - Overscanned, bounded raster basemap reuses pixels while panning and during small interactive zoom changes. Labels return after movement settles, and road display geometry uses subpixel simplification without changing the routing graph.
 - Seventeen reviewed disconnected community road fragments around the airport and Gloriana Key are hidden by default and excluded from routing. Enable **Unverified detached road details** to inspect them as dashed lines. These are topology-based flags, not verified claims that the roads do not exist in-game.
 - Compact styling for short highway and arterial subdivisions reduces overlapping casing. All source geography, markers, saved discovery IDs, and mission data remain intact.
+
+### v0.6.2 — Road junction readability
+- Preserve exact shared vertices in display simplification and draw all casings before road interiors within each source class. Keep exact links between major routes visible at overview zoom.
+- Persistent Atlas road legend; dedicated road reviewer instructions.
+
+### v0.6.3 — Reference-map review
+- Jean Ropke’s [community map](https://jeanropke.github.io/GTAVIMap/) provides a visual comparator, not a verified or authorized road-vector export. Its airport view distinguishes pavement/runways from surrounding roads; the existing mapped pavement category is more distinct now.
+- Preserve normal width on exact, straight same-class arterial/highway subdivisions, while keeping short ramps compact. Connector widths respect current zoom. Optional all-road-class view bypasses visibility thresholds.
+- Optional purple review rings at street zoom indicate reciprocal, closely spaced, facing source endpoints of the same class; they are candidates, not confirmed missing roads. They do not alter routing or source coordinates. No roads, names or classes are imported from the reference map.
+- Whole-map land coverage screening and visual comparison found two additional developed blocks at Rockridge and Washington Beach. Bounded, fingerprint-guarded, street-supported display envelopes improve those visible holes without filling entire waterways. **Reviewed land corrections** toggles the raw land display. Muted enclosed-water color and lighter subpixel coastline outlines improve marsh readability while preserving original islands/channels. See [road and land review](docs/road-and-land-review-v063.md) for scope, limitations and reproducible screening.

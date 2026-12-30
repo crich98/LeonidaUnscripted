@@ -76,3 +76,38 @@ test('wide zoom keeps exact major-road links and paints all highway edges before
  assert.deepEqual(paints.filter(c=>c===h.edge||c===h.fill),[h.edge,h.edge,h.fill,h.fill]);
  assert.ok(paints.includes(ROAD_STYLES.street.fill));assert.ok(!paints.includes(ROAD_STYLES.minor.fill));
 });
+
+import {candidateRoadGaps,continuousMajorRoads} from '../src/map-quality.js';
+import {roadStyle} from '../src/map-view.js';
+test('overview connectors and optional all road classes use actual zoom widths',()=>{
+ assert.equal(roadStyle('minor',.4),null);
+ assert.equal(roadStyle('street',.4),null);
+ assert.ok(roadStyle('minor',.4,false,true).width<roadStyle('street',.4,false,true).width);
+ assert.ok(roadStyle('street',.4,false,true).width<roadStyle('main',.4).width);
+ assert.equal(roadStyle('minor',3,false,true).width,roadStyle('minor',3).width);
+ assert.equal(makeView().layers.allRoads,false);
+ assert.equal(makeView().layers.roadGaps,false);
+});
+test('exact straight shared major-road sections keep their full class width',()=>{
+ const roads=[{kind:'highway',coords:[[-3,0],[0,0]]},{kind:'highway',coords:[[0,0],[1,0]]},{kind:'highway',coords:[[1,0],[4,0]]},{kind:'highway',coords:[[0,0],[0,1]]},{kind:'main',coords:[[0,1],[0,2]]}];
+ assert.deepEqual([...continuousMajorRoads(roads)],[1]);
+ assert.equal(mapIndex({roads}).roads[1].continuous,true);
+ assert.equal(mapIndex({roads}).roads[3].continuous,false);
+});
+test('gap candidates are conservative, do not create routes or mutate data',()=>{
+ const road=(coords,kind='street')=>({kind,coords});
+ const roads=[road([[0,0],[1,0]]),road([[1.5,0],[2.5,0]]),road([[0,2],[1,2]]),road([[1.1,2],[2,2]]),road([[0,4],[1,4]]),road([[1.5,4],[1.5,5]]),road([[0,6],[1,6]]),road([[1.5,6],[2.5,6]],'main'),road([[0,8],[1,8]]),road([[1,8],[1,9]]),road([[1.5,8],[2.5,8]])];
+ const before=JSON.stringify(roads),graph=JSON.stringify(buildRoadGraph(roads));
+ const gaps=candidateRoadGaps(roads);
+ assert.deepEqual(gaps.map(g=>g.ends),[[[1,0],[1.5,0]]]);
+ assert.equal(JSON.stringify(roads),before);assert.equal(JSON.stringify(buildRoadGraph(roads)),graph);
+});
+test('all mapped roads override zoom cuts without changing normal rendering',()=>{
+ const geometry={roads:[{kind:'minor',coords:[[0,0],[1,1]]},{kind:'main',coords:[[0,4],[100,4]]}]};
+ const paints=[],ctx=new Proxy({stroke(){paints.push(this.strokeStyle)}},{get:(o,k)=>k in o?o[k]:()=>{}});
+ const canvas={getContext:()=>ctx,getBoundingClientRect:()=>({width:300,height:220})};
+ const v=makeView();v.zoom=.2;v.layers.points=false;v.layers.labels=false;
+ const data={geometry,points:[{source:'open',x:0,y:0,id:'p'}]};
+ drawMapScene(canvas,data,v);assert.ok(!paints.includes(ROAD_STYLES.minor.fill));
+ v.layers.allRoads=true;drawMapScene(canvas,data,v);assert.ok(paints.includes(ROAD_STYLES.minor.fill));
+});

@@ -3,15 +3,15 @@ import {boundsOf,projectPoint,isAligned} from './map-engine.js';
 import {reviewedMapRepairs} from './map-repairs.js';
 import {iconKey,drawMapIcon,drawGlyph} from './map-icons.js';
 import {roadDisplayParts,spatialIndex,displayLine,cachedBasemap} from './map-performance.js';
-import {reviewedRoadFragment,roadLength,compactRoadWidth} from './map-quality.js';
+import {reviewedRoadFragment,roadLength,compactRoadWidth,continuousMajorRoads,candidateRoadGaps} from './map-quality.js';
 // Original printed-cartography palette applied to the community vector data.
 // Land-cover colors follow the supplied vector surface classifications. The
 // source includes no surveyed elevations or contours; green is not elevation.
 export const TERRAIN_PALETTE=Object.freeze({
-  water:'#285c5e',shallow:'#568b87',land:'#a8b78c',park:'#748d66',
-  urban:'#dcd2bf',sand:'#f1dfb0',paved:'#afb6af',neutral:'#e9dabb'
+  water:'#285c5e',inland:'#3c7271',shallow:'#568b87',land:'#a8b78c',park:'#748d66',
+  urban:'#dcd2bf',sand:'#f1dfb0',paved:'#a7ada8',neutral:'#e9dabb'
 });
-export const NAVIGATION_PALETTE=Object.freeze({water:'#38696c',shallow:'#769c97',land:'#dddcc6',park:'#c6d2af',urban:'#e7ddca',sand:'#f4e6bd',paved:'#d0cec2',neutral:'#e9e1cc'});
+export const NAVIGATION_PALETTE=Object.freeze({water:'#38696c',inland:'#4c7e7c',shallow:'#769c97',land:'#dddcc6',park:'#c6d2af',urban:'#e7ddca',sand:'#f4e6bd',paved:'#c1c4bb',neutral:'#e9e1cc'});
 // Measured in screen pixels, independent of display pixel density. Only the source road classes are shown.
 export const ROAD_STYLES=Object.freeze({
   minor:{width:1.5,casing:.42,edge:'#5d6158',fill:'#c0bfac',min:2.0,labelMin:5.5},
@@ -20,11 +20,11 @@ export const ROAD_STYLES=Object.freeze({
   highway:{width:4.75,casing:.85,edge:'#674127',fill:'#ec9843',min:0,labelMin:1.5}
 });
 export const ROAD_LEGEND=Object.freeze([['highway','Highway'],['main','Main road'],['street','Local street'],['minor','Minor road / path']]);
-export function roadStyle(kind,scale,navigation=false){const style=ROAD_STYLES[kind];if(!style||scale<(navigation?style.min*.85:style.min))return null;const factor=Math.min(1.26,Math.max(.58,Math.sqrt(scale)*.88));return {...style,width:style.width*factor*(navigation?1.08:1),casing:style.casing*factor};}
+export function roadStyle(kind,scale,navigation=false,showBelowMin=false){const style=ROAD_STYLES[kind];if(!style||(!showBelowMin&&scale<(navigation?style.min*.85:style.min)))return null;const factor=Math.min(1.26,Math.max(.58,Math.sqrt(scale)*.88));return {...style,width:style.width*factor*(navigation?1.08:1),casing:style.casing*factor};}
 export const TERRAIN_LEGEND=Object.freeze([
   ['land','Unclassified land'],['park','Mapped parks / green space'],
   ['urban','Built-up area'],['paved','Mapped pavement'],['sand','Sand / beaches'],
-  ['shallow','Mapped shallows'],['water','Other water']
+  ['shallow','Mapped shallows'],['inland','Enclosed water'],['water','Other water']
 ]);
 export const SURFACE_ORDER=Object.freeze(['urban','park','sand','paved']);
 export const LEG_COLORS=['#b8441c','#b8441c','#b8441c','#b8441c','#b8441c'];
@@ -39,17 +39,19 @@ export function mapIndex(geometry){
   const line=(a,isRoad=false)=>(a||[]).map(g=>({...g,b:boundsOf(g.coords),length:roadLength(g.coords),uncertain:isRoad?reviewedRoadFragment(g):null}));
   const poly=a=>(a||[]).map(g=>({...g,areas:g.rings.map(ringArea),b:g.rings.reduce((s,r)=>addBounds(s,boundsOf(r)),{minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity})}));
   const roads=line(geometry.roads,true),rails=line(geometry.rails),land=poly(geometry.land),surface=poly(geometry.surface),districts=poly(geometry.districts);
-  const parts=roadDisplayParts(roads);
+  const inland=land.flatMap(p=>p.rings.slice(1).map(r=>({rings:[r],b:boundsOf(r)})));
+  const parts=roadDisplayParts(roads),continuous=continuousMajorRoads(roads);
   const major=new Set();
   for(const r of roads)if(!r.uncertain&&['highway','main'].includes(r.kind))for(const p of r.coords)major.add(p.join(','));
   roads.forEach((r,i)=>{
+    r.continuous=continuous.has(i);
     r.parts=parts[i].map(({coords})=>({coords}));
     const c=r.coords;
     r.link=c.length>1&&c[0].join(',')!==c.at(-1).join(',')&&major.has(c[0].join(','))&&major.has(c.at(-1).join(','));
   });
   const b=[...land,...roads].reduce((s,g)=>addBounds(s,g.b),{minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity});
   const bySurface=Object.fromEntries(['shallow',...SURFACE_ORDER].map(layer=>[layer,spatialIndex(surface.filter(p=>p.layer===layer))]));
-  const result={roads,rails,land,surface,districts,repairs:reviewedMapRepairs(geometry),labels:geometry.labels||[],bounds:b,index:{roads:spatialIndex(roads),rails:spatialIndex(rails),land:spatialIndex(land),surface:bySurface,districts:spatialIndex(districts)}};
+  const result={roads,rails,land,surface,districts,repairs:reviewedMapRepairs(geometry),labels:geometry.labels||[],bounds:b,index:{roads:spatialIndex(roads),rails:spatialIndex(rails),land:spatialIndex(land),inland:spatialIndex(inland),surface:bySurface,districts:spatialIndex(districts)}};
   cache.set(geometry,result);return result;
 }
 const pointCache=new WeakMap();
@@ -59,7 +61,7 @@ function projectedPoints(points){
   const result={items,index:spatialIndex(items),aligned:items.some(i=>i.aligned),bounds:boundsOf(items.map(i=>i.q)),byId:new Map(items.map(i=>[i.p.id,i]))};pointCache.set(points,result);return result;
 }
 export function routeBounds(route){const all=(route?.waypoints||[]).map(p=>p.projected).filter(Boolean);for(const l of route?.legs||[])all.push(...(l.path||[]));return all.length?extend(boundsOf(all),18):null;}
-export function makeView(mode='atlas'){return {zoom:1,dx:0,dy:0,focus:null,overview:false,navigation:mode==='director',drawn:[],emphasis:'all',backgroundOpacity:.30,density:'clean',layers:{route:mode!=='atlas',objectives:mode!=='atlas',points:mode==='atlas',terrain:true,labels:true,districts:true,landmarks:true,streetNames:true,isolatedRoads:false},drag:null,interacting:false};}
+export function makeView(mode='atlas'){return {zoom:1,dx:0,dy:0,focus:null,overview:false,navigation:mode==='director',drawn:[],emphasis:'all',backgroundOpacity:.30,density:'clean',layers:{route:mode!=='atlas',objectives:mode!=='atlas',points:mode==='atlas',terrain:true,labels:true,districts:true,landmarks:true,streetNames:true,isolatedRoads:false,landRepairs:true,allRoads:false,roadGaps:false},drag:null,interacting:false};}
 function path(ctx,coords,xy){if(!coords?.length)return;const first=xy(coords[0]);ctx.moveTo(...first);for(let i=1;i<coords.length;i++)ctx.lineTo(...xy(coords[i]));}
 // Draw each polygon separately: its inner rings are water, while another
 // polygon inside that water is a separate island. Never globally XOR land.
@@ -67,7 +69,7 @@ function ringArea(r){let a=0;for(let i=0,j=r.length-1;i<r.length;j=i++)a+=r[j][0
 function drawPoly(ctx,p,xy,outline=null,scale=1){ctx.beginPath();for(const ring of p.rings){path(ctx,ring,xy);ctx.closePath();}ctx.fill('evenodd');
   // Coastline outlines used to be almost as wide as tiny islands / holes.
   // Keep the fill geometry intact, and omit outlines of subpixel features.
-  if(outline){ctx.beginPath();let count=0;for(let i=0;i<p.rings.length;i++){const ring=p.rings[i];if((p.areas?.[i]??ringArea(ring))*scale*scale<2.5)continue;path(ctx,ring,xy);ctx.closePath();count++;}if(count){ctx.lineWidth=Math.min(.75,Math.max(.23,scale*.25));ctx.strokeStyle=outline;ctx.stroke();}}
+  if(outline){ctx.beginPath();let count=0;for(let i=0;i<p.rings.length;i++){const ring=p.rings[i];if((p.areas?.[i]??ringArea(ring))*scale*scale<10)continue;path(ctx,ring,xy);ctx.closePath();count++;}if(count){ctx.lineWidth=Math.min(.55,Math.max(.16,scale*.18));ctx.strokeStyle=outline;ctx.stroke();}}
 }
 export function mapTransform(bounds,w,h,view={}){const pad=14,b=view.focus||extend(bounds,12),sx=Math.max(1,w-2*pad)/Math.max(1,b.maxX-b.minX),sy=Math.max(1,h-2*pad)/Math.max(1,b.maxY-b.minY),scale=Math.max(.001,Math.min(sx,sy)*(view.zoom||1)),cx=(b.maxX+b.minX)/2,cy=(b.maxY+b.minY)/2,dx=view.dx||0,dy=view.dy||0;return {scale,xy:p=>[w/2+dx+(p[0]-cx)*scale,h/2+dy+(p[1]-cy)*scale],invert:(x,y)=>[(x-w/2-dx)/scale+cx,(y-h/2-dy)/scale+cy]};}
 function stroke(ctx,line,xy,width,color,dash=[]){if(!line||line.length<2)return;ctx.beginPath();path(ctx,line,xy);ctx.lineWidth=width;ctx.strokeStyle=color;ctx.setLineDash(dash);ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();ctx.setLineDash([]);}
@@ -226,20 +228,20 @@ export function roadLabelCandidates(roads,xy,scale,w,h,measure){
 function drawRoadLabels(ctx,roads,xy,scale,w,h,used){ctx.save();ctx.font='700 11px DM Sans, Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';const drawn=[];for(const l of roadLabelCandidates(roads,xy,scale,w,h,n=>ctx.measureText(n).width)){if(used.some(b=>overlaps(b,l.box))||drawn.some(b=>b.name===l.name&&Math.hypot(b.x-l.x,b.y-l.y)<240))continue;used.push(l.box);drawn.push(l);ctx.save();ctx.translate(l.x,l.y);ctx.rotate(l.angle);ctx.strokeStyle='#fffdf2';ctx.lineWidth=4;ctx.strokeText(l.name,0,0);ctx.fillStyle='#343e36';ctx.fillText(l.name,0,0);ctx.restore();}ctx.restore();}
 function drawBaseGeometry(ctx,indexed,palette,layers,navigation,scale,w,h,xy,visible){
   const ix=indexed.index;ctx.fillStyle=palette.water;ctx.fillRect(0,0,w,h);
-  if(layers.terrain){ctx.fillStyle=palette.shallow;for(const p of ix.surface.shallow.query(visible))drawPoly(ctx,p,xy);}
-  ctx.fillStyle=layers.terrain?palette.land:palette.neutral;for(const p of ix.land.query(visible))drawPoly(ctx,p,xy,'#688675',scale);
-  for(const p of indexed.repairs.patches)if(overlaps(p.b,visible))drawPoly(ctx,p,xy);
-  if(layers.terrain){for(const layer of SURFACE_ORDER){ctx.fillStyle=palette[layer];for(const p of ix.surface[layer].query(visible))drawPoly(ctx,p,xy);if(layer==='urban')for(const p of indexed.repairs.patches)if(overlaps(p.b,visible))drawPoly(ctx,p,xy);}}
+  if(layers.terrain){ctx.fillStyle=palette.inland;for(const p of ix.inland.query(visible))drawPoly(ctx,p,xy);ctx.fillStyle=palette.shallow;for(const p of ix.surface.shallow.query(visible))drawPoly(ctx,p,xy);}
+  ctx.fillStyle=layers.terrain?palette.land:palette.neutral;for(const p of ix.land.query(visible))drawPoly(ctx,p,xy,'#68867588',scale);
+  if(layers.landRepairs!==false)for(const p of indexed.repairs.patches)if(overlaps(p.b,visible))drawPoly(ctx,p,xy);
+  if(layers.terrain){for(const layer of SURFACE_ORDER){ctx.fillStyle=palette[layer];for(const p of ix.surface[layer].query(visible))drawPoly(ctx,p,xy);if(layer==='urban')if(layers.landRepairs!==false)for(const p of indexed.repairs.patches)if(overlaps(p.b,visible))drawPoly(ctx,p,xy);}}
   const factor=Math.min(1.65,Math.max(.72,Math.sqrt(scale)));
   for(const l of indexed.repairs.crossings)if(overlaps(l.b,visible))stroke(ctx,l.coords,xy,2.2*factor,'#887b63',[3,2]);
   const visibleRoads=ix.roads.query(visible),groups=new Map();
   // Quantize widths so compact ramps can share a path/stroke instead of drawing
   // thousands of independent strokes. Draw low-priority/compact paths first.
   for(const kind of ['minor','street','main','highway']){
-    const normal=roadStyle(kind,scale,navigation);
-    const style=normal||roadStyle(kind,ROAD_STYLES[kind].min,navigation);
+    const normal=roadStyle(kind,scale,navigation,layers.allRoads);
+    const style=normal||roadStyle(kind,scale,navigation,true);
     for(const l of visibleRoads){if(l.kind!==kind||l.uncertain||(!normal&&!l.link))continue;
-      const width=Math.max(.65,Math.round(compactRoadWidth(kind,l.length,scale,style.width)*4)/4);
+      const width=Math.max(.65,Math.round((l.continuous?style.width:compactRoadWidth(kind,l.length,scale,style.width))*4)/4);
       const key=kind+'|'+width;let group=groups.get(key);if(!group){group={style,width,kind,lines:[]};groups.set(key,group);}group.lines.push(l);}
   }
   const ordered=[...groups.values()].sort((a,b)=>['minor','street','main','highway'].indexOf(a.kind)-['minor','street','main','highway'].indexOf(b.kind)||a.width-b.width);
@@ -260,6 +262,14 @@ function drawBaseGeometry(ctx,indexed,palette,layers,navigation,scale,w,h,xy,vis
     }
   }
   if(layers.isolatedRoads){ctx.beginPath();for(const l of visibleRoads)if(l.uncertain)path(ctx,displayLine(l,scale),xy);ctx.lineWidth=1.15;ctx.strokeStyle='#786f64';ctx.lineCap='butt';ctx.setLineDash([3,3]);ctx.stroke();ctx.setLineDash([]);}
+  // Lazily index the review overlay only when a player asks for it. Use
+  // hollow marks, not line segments: these are not validated road links.
+  if(layers.roadGaps&&scale>=1.5){
+    indexed.gapIndex??=spatialIndex(candidateRoadGaps(indexed.roads));
+    ctx.save();ctx.strokeStyle='#a02670';ctx.lineWidth=2;ctx.fillStyle='#fff5df';
+    for(const g of indexed.gapIndex.query(visible)){const [x,y]=xy(g.p);ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();ctx.stroke();}
+    ctx.restore();
+  }
   if(scale>.85&&!navigation){ctx.beginPath();for(const l of ix.rails.query(visible))path(ctx,displayLine(l,scale),xy);ctx.lineWidth=1.15*factor;ctx.strokeStyle='#536d65';ctx.setLineDash([2,3]);ctx.stroke();ctx.setLineDash([]);}
   if(layers.districts!==false&&scale>=1.1&&!navigation){
     ctx.save();ctx.lineWidth=1.2;ctx.strokeStyle='#635381a0';ctx.setLineDash([5,4]);ctx.beginPath();
@@ -273,7 +283,7 @@ export function drawMapScene(canvas,data,view,{points=data.points,route=null,sel
   const navigation=Boolean(view.navigation),palette=navigation?NAVIGATION_PALETTE:TERRAIN_PALETTE;
   // Culling and rasterization are independent of markers and mission state.
   if(geo){
-    const style=[navigation,layers.terrain,layers.districts,layers.isolatedRoads].join('|');
+    const style=[navigation,layers.terrain,layers.districts,layers.isolatedRoads,layers.landRepairs,layers.allRoads,layers.roadGaps].join('|');
     const cached=cachedBasemap(canvas,ctx,{geometry:data.geometry,w,h,dpr,scale,invert,style,interacting:view.interacting},(base,bw,bh,bxy,bounds)=>drawBaseGeometry(base,indexed,palette,layers,navigation,scale,bw,bh,bxy,bounds));
     if(!cached)drawBaseGeometry(ctx,indexed,palette,layers,navigation,scale,w,h,xy,visible);
   }else{ctx.fillStyle='#e9dfc4';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#c8c0a8';ctx.lineWidth=.6;for(let x=0;x<w;x+=35){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}for(let y=0;y<h;y+=35){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}}

@@ -42,7 +42,7 @@ test('terrain palette is keyed to actual source land-cover classes and can be tu
  const rings=[[[0,0],[10,0],[10,10],[0,10]]],data={points:[{id:'p',name:'P',source:'open',x:5,y:5}],geometry:{land:[{rings}],surface:['park','paved','shallow','sand','urban'].map(layer=>({layer,rings})),labels:[],roads:[]}};
  const v=makeView();drawMapScene(canvas,data,v,{showPins:false});
  assert.deepEqual(paint.slice(0,7),[TERRAIN_PALETTE.water,TERRAIN_PALETTE.shallow,TERRAIN_PALETTE.land,...SURFACE_ORDER.map(x=>TERRAIN_PALETTE[x])]);
- assert.equal(new Set(TERRAIN_LEGEND.map(([key])=>TERRAIN_PALETTE[key])).size,7);
+ assert.equal(new Set(TERRAIN_LEGEND.map(([key])=>TERRAIN_PALETTE[key])).size,8);
  paint.length=0;v.layers.terrain=false;drawMapScene(canvas,data,v,{showPins:false});
  assert.deepEqual(paint,[TERRAIN_PALETTE.water,TERRAIN_PALETTE.neutral]);
 });
@@ -52,10 +52,13 @@ test('reviewed terrain corrections preserve source polygons, fill only known hol
  const d=JSON.parse(await readFile(new URL('../data-cache.json',import.meta.url),'utf8')),g=d.geometry;
  const originals=g.land.reduce((n,p)=>n+p.rings.length,0);
  const repairs=reviewedMapRepairs(g);
- assert.equal(repairs.patches.length,6);
- assert.equal(repairs.patches.filter(p=>p.estimated).length,2);
+ assert.equal(repairs.patches.length,8);
+ assert.equal(repairs.patches.filter(p=>p.estimated).length,4);
  assert.deepEqual(new Set(repairs.patches.filter(p=>!p.estimated).map(p=>geometryFingerprint(p.rings[0]))),new Set(['2bd758d1','a4ba7fe5','25e1e3af','60e5c595']));
  assert.ok(repairs.crossings.length>=3);
+ assert.ok(repairs.patches.some(p=>p.name.startsWith('Rockridge')&&p.estimated&&p.b.minX>465&&p.b.maxX<477));
+ assert.ok(repairs.patches.some(p=>p.name.startsWith('Washington Beach')&&p.estimated&&p.b.minX>556&&p.b.maxX<561));
+ assert.equal(reviewedMapRepairs({...g,roads:[]}).patches.filter(p=>p.name.startsWith('Rockridge')||p.name.startsWith('Washington Beach')).length,0);
  assert.equal(g.land.reduce((n,p)=>n+p.rings.length,0),originals);
  assert.deepEqual(reviewedMapRepairs({...g,source:'other'}),{patches:[],crossings:[]});
  const changed={...g,land:[],surface:[],roads:g.roads};

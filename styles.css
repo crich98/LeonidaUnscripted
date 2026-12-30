@@ -191,3 +191,6 @@ main{padding:14px 16px 22px;outline:none;max-width:1800px;margin:auto}main[data-
 .rail-sample{border-top:2px dashed #536d65}
 .gap-sample{border-top:3px dashed #a24726}
 @media(max-width:600px){.atlas-road-legend{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;padding:10px}.atlas-road-legend strong{grid-column:1/-1}}
+
+.atlas-road-legend .gap-review-sample{width:12px;height:12px;flex:none;border:2px solid #a02670;border-radius:50%;background:#fff5df}
+.road-reference{color:#285c5e;text-decoration:underline;text-underline-offset:3px;font-size:12px}
