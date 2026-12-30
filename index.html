@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f3e7cf">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Leonida Unscripted</title>
+  <link rel="icon" href="assets/icons/icon-64.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#atlas" aria-label="Leonida Unscripted home"><img src="assets/icons/icon-192.png" alt="" class="brand-mark"><span>LEONIDA<strong>UNSCRIPTED</strong></span></a>
+      <nav aria-label="Main navigation">
+        <button class="nav active" data-page="atlas" aria-current="page"><span aria-hidden="true">◫</span> Atlas</button>
+        <button class="nav" data-page="director"><span aria-hidden="true">✧</span> Missions</button>
+        <button class="nav nav-challenges" data-page="mechanics"><span aria-hidden="true">⚑</span> Challenges</button>
+        <button class="nav" data-page="history"><span aria-hidden="true">↶</span> History</button>
+        <button class="nav" data-page="settings"><span aria-hidden="true">⚙</span> Settings</button>
+      </nav>
+      <div class="side-bottom"><div class="sidebar-compass" aria-hidden="true">✦</div><div>Leonida field atlas<small>Unofficial second-screen companion</small></div></div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <a class="mobile-brand" href="#atlas" aria-label="Leonida Unscripted home"><img src="assets/icons/icon-64.png" alt=""><span>LEONIDA<strong>UNSCRIPTED</strong><small class="mobile-version">v0.6.0</small></span></a>
+        <div class="page-heading"><h1 id="page-label">Location atlas</h1><span class="data-status" id="data-status"></span><span class="release-version">v0.6.0</span></div>
+        <div class="header-actions"><button class="btn quiet settings-shortcut" data-page="settings" aria-label="Mission settings" id="mission-settings-shortcut" hidden>⚙ <span>Mission settings</span></button><button class="btn generate-btn" id="header-generate" hidden data-action="generate"><span aria-hidden="true">↻</span> Generate mission</button></div>
+      </header>
+      <main id="main" tabindex="-1"></main>
+      <footer>Unofficial fan companion · Manual gameplay tracking · Not affiliated with Rockstar Games or Take-Two Interactive.</footer>
+    </div>
+  </div>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+const CACHE='leonida-unscripted-v0.6.0';
+const ASSETS=['index.html','styles.css','manifest.webmanifest','data-cache.json','src/app.js','src/spawn-access.js','src/core.js','src/data.js','src/map-engine.js','src/map-view.js','src/map-repairs.js','src/map-icons.js','src/location-details.js','src/scenarios.js','src/difficulty.js','src/director-engine.js','src/adaptive-director.js','src/mission-progress.js','src/progress-import.js','src/atlas-filters.js','assets/icons/icon-64.png','assets/icons/icon-192.png','assets/icons/icon-512.png','assets/fonts/Fraunces_700Bold.ttf','assets/fonts/Fraunces_400Regular_Italic.ttf','assets/fonts/DMSans_400Regular.ttf','assets/fonts/DMSans_700Bold.ttf','assets/fonts/BarlowCondensed_700Bold.ttf'];
+const scope=self.registration.scope;
+const known=new Set(ASSETS.map(p=>new URL(p,scope).href));
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll([...known])).then(()=>self.skipWaiting())));
+self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('leonida-unscripted-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',event=>{
+  const req=event.request,url=new URL(req.url);
+  if(req.method!=='GET'||url.origin!==self.location.origin||!url.href.startsWith(scope))return;
+  if(req.mode!=='navigate'&&!known.has(url.href))return;
+  if(req.mode==='navigate'&&url.pathname!==new URL(scope).pathname&&url.pathname!==new URL('index.html',scope).pathname)return;
+  event.respondWith(caches.open(CACHE).then(async cache=>{
+    try{const res=await fetch(req);if(res.ok)await cache.put(req.mode==='navigate'?new URL('index.html',scope).href:req,res.clone());return res;}
+    catch{return (await cache.match(req.mode==='navigate'?new URL('index.html',scope).href:req))||Response.error();}
+  }));
+});
