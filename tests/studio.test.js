@@ -55,3 +55,35 @@ test('terrain editing road visibility hides all road strokes, railway, and custo
  assert.ok(fills.includes(TERRAIN_PALETTE.land));
  assert.ok(!paints.includes(ROAD_STYLES.highway.fill));assert.ok(!paints.includes(ROAD_STYLES.main.fill));assert.ok(!paints.includes('#536d65'));assert.ok(!labels.includes('Test Highway'));
 });
+
+test('shape join creates a valid overlapping connector, preserving source and draft format',async()=>{
+ const {terrainJoinRing}=await import('../src/studio-edits.js');
+ const a=[2,3],b=[8,3],ring=terrainJoinRing(a,b,2);
+ assert.deepEqual(ring,[[1,4],[9,4],[9,2],[1,2]]);
+ const d=draft([{id:'join',type:'terrain',fill:'land',ring}]);
+ assert.deepEqual(d.terrain[0].rings,[ring]);
+ assert.equal(draft(JSON.parse(JSON.stringify(d.raw)).edits).key,d.key);
+ assert.deepEqual(a,[2,3]);assert.deepEqual(b,[8,3]);
+ assert.throws(()=>terrainJoinRing(a,a,2));assert.throws(()=>terrainJoinRing(a,b,0));
+});
+
+test('locked canvas drags vertices without pan, ignores empty drags, supports taps and unlocks normally',async()=>{
+ const {bindMapCanvas,makeView}=await import('../src/map-view.js');
+ const handlers={},view=makeView();view.drawn=[];view.panLocked=true;
+ const canvas={addEventListener:(name,fn)=>handlers[name]=fn,getBoundingClientRect:()=>({left:0,top:0,width:400,height:400}),setPointerCapture(){}};
+ let taps=0,drags=[],ends=[];
+ const orig=globalThis.requestAnimationFrame;globalThis.requestAnimationFrame=fn=>fn();
+ try{
+  bindMapCanvas(canvas,view,()=>{},null,null,()=>taps++,{start:p=>p.x===10?0:null,move:(d,p)=>drags.push([d,p]),end:(...args)=>ends.push(args)});
+  const event=(x,y,id=1)=>({clientX:x,clientY:y,pointerId:id,pointerType:'mouse',button:0,preventDefault(){}});
+  const drag=(x,y,X,Y)=>{handlers.pointerdown(event(x,y));handlers.pointermove(event(X,Y));handlers.pointerup(event(X,Y));};
+  drag(10,10,30,40);
+  assert.deepEqual(drags,[[0,{x:30,y:40}]]);assert.deepEqual(ends,[[0,false,true]]);
+  assert.equal(view.dx,0);assert.equal(view.dy,0);assert.equal(taps,0);
+  drag(50,50,80,80);assert.equal(taps,0);assert.equal(view.dx,0);
+  handlers.pointerdown(event(50,50));handlers.pointerup(event(50,50));assert.equal(taps,1);
+  handlers.wheel({...event(50,50),deltaY:-100});assert.equal(view.zoom,1);
+  handlers.pointerdown(event(10,10));handlers.pointermove(event(30,40));handlers.pointercancel(event(30,40));assert.deepEqual(ends.at(-1),[0,true,true]);
+  view.panLocked=false;drag(50,50,80,90);assert.equal(view.dx,30);assert.equal(view.dy,40);
+ }finally{globalThis.requestAnimationFrame=orig;}
+});

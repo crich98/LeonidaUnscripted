@@ -173,3 +173,6 @@ After reviewing an exported JSON, a repository maintainer can run `npm run studi
 
 ### v0.6.6 — Clear terrain view
 Uncheck **Show roads & rail** in Map Studio to hide all road strokes, inferred links, gap markers, railway lines and street names while keeping land/water fills and selected vertices visible. Selecting Roads or Connect roads turns them back on. The checkbox changes rendering only; no geometry, routing, draft or discovery data is altered.
+
+### v0.6.7 — Precise map editing
+Lock map disables panning, wheel and pinch movement while allowing explicit zoom buttons. Edit boundaries and Join shapes lock automatically; Pan only unlocks. In Move point mode drag a vertex, or use the existing two-click move. Join shapes draws a width-adjustable, non-destructive terrain connector between two user-selected points; matching land/water fills visually join existing shapes without replacing source geometry. Save, undo and export use the existing draft format.

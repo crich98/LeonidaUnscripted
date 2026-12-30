@@ -87,3 +87,14 @@ export function nearestStudioRoads(roads,p,tolerance){
  }
  return results.sort((a,b)=>a.d-b.d).slice(0,12);
 }
+
+// A deliberately non-destructive terrain union: overlap both selected shapes
+// with a user-sized connector. The original outlines remain independently editable.
+export function terrainJoinRing(a,b,width){
+ if(!point(a)||!point(b)||!Number.isFinite(width)||width<=0)throw Error('Select two valid join points and a positive width.');
+ const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+ if(length<.0001)throw Error('Choose two different join points.');
+ const ux=dx/length,uy=dy/length,h=width/2,nx=-uy*h,ny=ux*h;
+ const start=[a[0]-ux*h,a[1]-uy*h],end=[b[0]+ux*h,b[1]+uy*h];
+ return validateRing([[start[0]+nx,start[1]+ny],[end[0]+nx,end[1]+ny],[end[0]-nx,end[1]-ny],[start[0]-nx,start[1]-ny]]);
+}
