@@ -26,7 +26,7 @@ function rebuildBoundaries(){
 function persist(){rebuildBoundaries();try{localStorage.setItem(STUDIO_KEY,JSON.stringify(raw));status('Draft saved on this device');}catch{status('Storage unavailable — export before closing');}}
 function restore(v){raw=v;prepared=prepareStudioEdits(data.geometry,raw,catalog);clearSelection();persist();refresh();}
 function clearSelection(){selection=null;candidates=[];boundary=null;boundaries=[];vertices=[];vertexHistory=[];moving=-1;editingId=null;vertexMode='add';}
-function toolSelect(t){tool=t;clearSelection();error('');refresh();}
+function toolSelect(t){tool=t;if(t==='road'||t==='connect')$('show-roads').checked=true;clearSelection();error('');refresh();}
 function options(el,items,label){el.replaceChildren();if(!items.length){const o=new Option(label,'');el.add(o);el.disabled=true;}else{items.forEach((s,i)=>el.add(new Option(s,String(i))));el.disabled=false;}}
 function rememberVertices(){vertexHistory.push(clone(vertices));if(vertexHistory.length>100)vertexHistory.shift();}
 function selectedBoundary(b){boundary=b;editingId=prepared.rings.get(b.key)?.id||null;vertices=clone(prepared.rings.get(b.key)?.ring||visiblePoints(b.ring));vertexHistory=[];vertexMode='move';moving=-1;}
@@ -37,6 +37,7 @@ function tap({x,y}){
  const t=transform(),p=t.invert(x,y),tol=12/t.scale;
  error('');
  if(tool==='road'){
+  if(!$('show-roads').checked){error('Show roads to select a road.');return;}
   if(t.scale<.75){error('Zoom in before selecting a road.');return;}
   candidates=nearestStudioRoads(roadIndex.query(box(p,tol)),p,tol);selectionRoad(0);return;
  }
@@ -69,13 +70,13 @@ function tap({x,y}){
 }
 function draw(){
  if(!data)return;
- view.studioEdits=$('compare').checked?base:prepared;view.layers.landRepairs=$('source-fixes').checked;
+ view.studioEdits=$('compare').checked?base:prepared;view.layers.landRepairs=$('source-fixes').checked;view.layers.roads=$('show-roads').checked;
  drawMapScene(canvas,data,view,{points:[],showPins:false});
  if($('compare').checked)return;
  const t=transform(),ctx=canvas.getContext('2d'),W=canvas.clientWidth,H=canvas.clientHeight;
  const line=(points,closed=false)=>{if(!points.length)return;ctx.beginPath();ctx.moveTo(...t.xy(points[0]));points.slice(1).forEach(p=>ctx.lineTo(...t.xy(p)));if(closed)ctx.closePath();};
  ctx.save();
- if(selection&&tool==='road'){
+ if(selection&&tool==='road'&&view.layers.roads){
   const c=selection.road.coords,edge=$('road-scope').value==='edge';line(edge?c.slice(selection.edge,selection.edge+2):c);
   ctx.lineWidth=7;ctx.strokeStyle='#009caa';ctx.stroke();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();
  }
@@ -99,7 +100,7 @@ function refresh(){
  options($('road-candidates'),candidates.map(c=>c.road.kind+' · '+(c.road.name||roadKey(c.road))),'Click a road first');
  if(selection)$('road-candidates').value=String(candidates.indexOf(selection));
  $('road-info').textContent=selection?selection.road.coords.length+' points · segment '+(selection.edge+1)+' of '+(selection.road.coords.length-1)+(selection.road.draft?' · Estimated connection':' · Source geometry'):'No road selected';
- $('apply-road').disabled=!selection||$('compare').checked;
+ $('apply-road').disabled=!selection||$('compare').checked||!$('show-roads').checked;
  options($('boundary-candidates'),boundaries.map(b=>b.layer+' · '+(b.ringIndex?'inner water ring':'outer boundary')+' · '+b.ring.length+' points'),'Click a boundary');
  if(boundary&&boundaries.includes(boundary))$('boundary-candidates').value=String(boundaries.indexOf(boundary));
  $('vertex-status').textContent=(boundary?boundary.layer+' boundary · ':'')+vertices.length+' points'+(moving>=0?' · click new position':'');
@@ -117,7 +118,7 @@ function refresh(){
  draw();
 }
 function inspectEdit(e){
- clearSelection();$('compare').checked=false;
+ clearSelection();$('compare').checked=false;if(e.type==='road'||e.type==='link')$('show-roads').checked=true;
  let points;
  if(e.type==='road'){tool='road';const road=catalog.get(e.road);if(!road)return;selection={road,edge:e.start};candidates=[selection];editingId=e.id;$('road-kind').value=e.kind;$('road-scope').value=e.end-e.start===1?'edge':'whole';points=road.coords.slice(e.start,e.end+1);}
  else if(e.type==='ring'){tool='boundary';boundary={key:e.layer+':'+e.polygon+':'+e.ringIndex,layer:e.layer,polygon:e.polygon,ringIndex:e.ringIndex,ring:data.geometry[e.layer][e.polygon].rings[e.ringIndex]};boundaries=[boundary];selectedBoundary(boundary);points=vertices;}
@@ -145,7 +146,7 @@ $('vertex-back').onclick=()=>{if(vertexHistory.length)vertices=vertexHistory.pop
 $('cancel-shape').onclick=()=>{clearSelection();refresh();};
 $('save-shape').onclick=()=>{let e;const id=editingId||uid();if(tool==='boundary'){if(!boundary)return;e={id,type:'ring',layer:boundary.layer,polygon:boundary.polygon,ringIndex:boundary.ringIndex,fingerprint:geometryFingerprint(boundary.ring),ring:vertices};}else if(tool==='connect')e={id,type:'link',kind:$('link-kind').value,coords:vertices};else e={id,type:'terrain',fill:$('terrain-kind').value,ring:vertices};if(commit([...raw.edits.filter(x=>x.id!==id),e])){clearSelection();refresh();}};
 $('undo').onclick=()=>{if(undo.length){redo.push(raw);restore(undo.pop());}};$('redo').onclick=()=>{if(redo.length){undo.push(raw);restore(redo.pop());}};
-$('compare').onchange=refresh;$('source-fixes').onchange=draw;
+$('compare').onchange=refresh;$('source-fixes').onchange=draw;$('show-roads').onchange=refresh;
 $('zoom-in').onclick=()=>{zoomAt(view,1.35,canvas.clientWidth/2,canvas.clientHeight/2,canvas.clientWidth,canvas.clientHeight);draw();};
 $('zoom-out').onclick=()=>{zoomAt(view,1/1.35,canvas.clientWidth/2,canvas.clientHeight/2,canvas.clientWidth,canvas.clientHeight);draw();};
 $('fit-map').onclick=()=>{Object.assign(view,{focus:null,zoom:1,dx:0,dy:0});draw();};

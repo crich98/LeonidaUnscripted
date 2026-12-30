@@ -65,7 +65,7 @@ function projectedPoints(points){
   const result={items,index:spatialIndex(items),aligned:items.some(i=>i.aligned),bounds:boundsOf(items.map(i=>i.q)),byId:new Map(items.map(i=>[i.p.id,i]))};pointCache.set(points,result);return result;
 }
 export function routeBounds(route){const all=(route?.waypoints||[]).map(p=>p.projected).filter(Boolean);for(const l of route?.legs||[])all.push(...(l.path||[]));return all.length?extend(boundsOf(all),18):null;}
-export function makeView(mode='atlas'){return {zoom:1,dx:0,dy:0,focus:null,overview:false,navigation:mode==='director',drawn:[],emphasis:'all',backgroundOpacity:.30,density:'clean',layers:{route:mode!=='atlas',objectives:mode!=='atlas',points:mode==='atlas',terrain:true,labels:true,districts:true,landmarks:true,streetNames:true,isolatedRoads:false,landRepairs:true,allRoads:false,roadGaps:false,reviewedRoadDraft:true,majorClassDraft:true,crossClassGaps:false},drag:null,interacting:false};}
+export function makeView(mode='atlas'){return {zoom:1,dx:0,dy:0,focus:null,overview:false,navigation:mode==='director',drawn:[],emphasis:'all',backgroundOpacity:.30,density:'clean',layers:{route:mode!=='atlas',objectives:mode!=='atlas',points:mode==='atlas',terrain:true,roads:true,labels:true,districts:true,landmarks:true,streetNames:true,isolatedRoads:false,landRepairs:true,allRoads:false,roadGaps:false,reviewedRoadDraft:true,majorClassDraft:true,crossClassGaps:false},drag:null,interacting:false};}
 function path(ctx,coords,xy){if(!coords?.length)return;const first=xy(coords[0]);ctx.moveTo(...first);for(let i=1;i<coords.length;i++)ctx.lineTo(...xy(coords[i]));}
 // Draw each polygon separately: its inner rings are water, while another
 // polygon inside that water is a separate island. Never globally XOR land.
@@ -261,6 +261,7 @@ function drawBaseGeometry(ctx,indexed,palette,layers,navigation,scale,w,h,xy,vis
   if(layers.landRepairs!==false)for(const p of indexed.repairs.patches)if(overlaps(p.b,visible))drawPoly(ctx,p,xy);
   if(layers.terrain){for(const layer of SURFACE_ORDER){ctx.fillStyle=palette[layer];for(const p of ix.surface[layer].query(visible))drawPoly(ctx,p,xy);if(layer==='urban')if(layers.landRepairs!==false)for(const p of indexed.repairs.patches)if(overlaps(p.b,visible))drawPoly(ctx,p,xy);}}
   for(const p of studio?.terrain||[])if(overlaps(p.b,visible)){ctx.fillStyle=palette[p.fill];drawPoly(ctx,p,xy);}
+  if(layers.roads!==false){
   const factor=Math.min(1.65,Math.max(.72,Math.sqrt(scale)));
   for(const l of indexed.repairs.crossings)if(overlaps(l.b,visible))stroke(ctx,l.coords,xy,2.2*factor,'#887b63',[3,2]);
   const baseVisible=ix.roads.query(visible),groups=new Map();
@@ -312,6 +313,7 @@ function drawBaseGeometry(ctx,indexed,palette,layers,navigation,scale,w,h,xy,vis
     ctx.restore();
   }
   if(scale>.85&&!navigation){ctx.beginPath();for(const l of ix.rails.query(visible))path(ctx,displayLine(l,scale),xy);ctx.lineWidth=1.15*factor;ctx.strokeStyle='#536d65';ctx.setLineDash([2,3]);ctx.stroke();ctx.setLineDash([]);}
+  }
   if(layers.districts!==false&&scale>=1.1&&!navigation){
     ctx.save();ctx.lineWidth=1.2;ctx.strokeStyle='#635381a0';ctx.setLineDash([5,4]);ctx.beginPath();
     for(const d of ix.districts.query(visible))for(let i=0;i<d.rings.length;i++){if(d.areas[i]*scale*scale<240)continue;path(ctx,d.rings[i],xy);ctx.closePath();}
@@ -325,7 +327,7 @@ export function drawMapScene(canvas,data,view,{points=data.points,route=null,sel
   const studio=geo?(view.studioEdits===undefined?publishedStudioEdits(data.geometry,indexed):view.studioEdits):null;
   // Culling and rasterization are independent of markers and mission state.
   if(geo){
-    const style=[studio?.key,navigation,layers.terrain,layers.districts,layers.isolatedRoads,layers.landRepairs,layers.allRoads,layers.roadGaps,layers.reviewedRoadDraft,layers.majorClassDraft,layers.crossClassGaps].join('|');
+    const style=[studio?.key,navigation,layers.terrain,layers.roads,layers.districts,layers.isolatedRoads,layers.landRepairs,layers.allRoads,layers.roadGaps,layers.reviewedRoadDraft,layers.majorClassDraft,layers.crossClassGaps].join('|');
     const cached=cachedBasemap(canvas,ctx,{geometry:data.geometry,w,h,dpr,scale,invert,style,interacting:view.interacting},(base,bw,bh,bxy,bounds)=>drawBaseGeometry(base,indexed,palette,layers,navigation,scale,bw,bh,bxy,bounds,studio));
     if(!cached)drawBaseGeometry(ctx,indexed,palette,layers,navigation,scale,w,h,xy,visible,studio);
   }else{ctx.fillStyle='#e9dfc4';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#c8c0a8';ctx.lineWidth=.6;for(let x=0;x<w;x+=35){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}for(let y=0;y<h;y+=35){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}}
@@ -353,7 +355,7 @@ export function drawMapScene(canvas,data,view,{points=data.points,route=null,sel
       }
     }
   }
-  if(geo&&layers.labels!==false&&!view.interacting){const reserved=drawPlaceLabels(ctx,placeLabels(data),xy,scale,w,h,view.drawn,layers,navigation);if(layers.streetNames!==false&&scale>=1.5)drawRoadLabels(ctx,indexed.index.roads.query(visible).flatMap(l=>applyStudioRoad(l,studio)).filter(l=>l.name&&!l.uncertain),xy,scale,w,h,reserved);}
+  if(geo&&layers.labels!==false&&!view.interacting){const reserved=drawPlaceLabels(ctx,placeLabels(data),xy,scale,w,h,view.drawn,layers,navigation);if(layers.roads!==false&&layers.streetNames!==false&&scale>=1.5)drawRoadLabels(ctx,indexed.index.roads.query(visible).flatMap(l=>applyStudioRoad(l,studio)).filter(l=>l.name&&!l.uncertain),xy,scale,w,h,reserved);}
   if(route&&layers.route){for(const leg of route.legs){const c=LEG_COLORS[leg.index%LEG_COLORS.length];if(leg.status==='routed'){for(const path of leg.roadPaths?.length?leg.roadPaths:[leg.path]){stroke(ctx,path,xy,navigation?9:8,'#fff8e3');stroke(ctx,path,xy,navigation?5.2:4.7,c);}for(const connector of [...(leg.connectors||[]),...(leg.junctionGaps||[])])stroke(ctx,connector,xy,2.5,c,[3,4]);}else{stroke(ctx,leg.path,xy,7,'#f7e7c5',[7,6]);stroke(ctx,leg.path,xy,3.3,'#a24726',[7,6]);}}}
   if(route&&layers.objectives){for(const [i,p] of route.waypoints.entries()){if(!p.projected)continue;const [sx,sy]=xy(p.projected);if(sx<0||sx>w||sy<0||sy>h)continue;const current=p.id===nextId,r=pin(ctx,sx,sy,p.name,current?'#ad3f18':'#b8441c',p.origin?'S':i+1-(route.waypoints[0]?.origin?1:0),{current,showLabel:current&&w>520});view.drawn.push({id:p.id,sx,sy:sy-13,r:r+7});}}
   if(selected){const p=pointData.byId.get(selected)?.p;const q=pointData.byId.get(selected)?.q;if(q&&(!geo||isAligned(p))){const [sx,sy]=xy(q);pin(ctx,sx,sy,p.name,mapGroupColor(atlasGroupInfo(p)),'•',{current:true,showLabel:true,glyph:iconKey(p)});view.drawn.push({id:p.id,sx,sy:sy-13,r:22});}}

@@ -170,3 +170,6 @@ Click the star next to “Leonida field atlas” at the bottom of the desktop si
 - Undo/redo, compare against published map, edit list, local draft autosave, and JSON export/import. Import replaces the local edit set and can be undone during the session. Existing discovery data is untouched.
 
 After reviewing an exported JSON, a repository maintainer can run `npm run studio:publish -- /path/to/Leonida_Map_Studio_Edits.json`, then `npm test` and `npm run build:web`. Review and commit the generated `src/studio-published.js` to publish via Cloudflare. A different geometry snapshot rejects the edit set instead of applying it to the wrong roads. All corrections are display-only; source data and routing graphs stay intact. Manual edits are not official verification of game geography. Freeform overlays paint land cover in edit order; source boundary edits preserve other rings.
+
+### v0.6.6 — Clear terrain view
+Uncheck **Show roads & rail** in Map Studio to hide all road strokes, inferred links, gap markers, railway lines and street names while keeping land/water fills and selected vertices visible. Selecting Roads or Connect roads turns them back on. The checkbox changes rendering only; no geometry, routing, draft or discovery data is altered.

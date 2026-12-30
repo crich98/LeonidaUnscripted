@@ -37,3 +37,21 @@ test('map editor: real dataset catalog includes inferred connectors and all orig
  assert.ok([...c.keys()].filter(k=>k.startsWith('draft:')).length>=52);
  assert.equal(prepareStudioEdits(geometry,emptyStudio(geometry),c).raw.edits.length,0);
 });
+
+test('terrain editing road visibility hides all road strokes, railway, and custom links without hiding land',async()=>{
+ const {drawMapScene,makeView,ROAD_STYLES,TERRAIN_PALETTE}=await import('../src/map-view.js');
+ const geometry={roads:[{kind:'highway',name:'Test Highway',coords:[[1,4],[19,4]]}],land:[{rings:[[[0,0],[20,0],[20,20],[0,20]]]}],rails:[{coords:[[2,8],[18,8]]}]};
+ const point={id:'p',source:'open',x:10,y:10};
+ const paints=[],fills=[],labels=[];
+ const ctx=new Proxy({measureText:s=>({width:String(s).length*6}),canvas:{width:500},stroke(){paints.push(this.strokeStyle);},fill(rule){if(rule==='evenodd')fills.push(this.fillStyle);},fillText(t){labels.push(t);},fillRect(){}},{get:(o,k)=>k in o?o[k]:()=>{}});
+ const canvas={width:0,height:0,getBoundingClientRect:()=>({width:500,height:400}),getContext:()=>ctx};
+ const v=makeView();v.zoom=1;v.layers.points=false;
+ v.studioEdits={roads:new Map(),rings:new Map(),terrain:[],links:[{kind:'main',coords:[[2,5],[18,5]],b:{minX:2,minY:5,maxX:18,maxY:5},length:16,continuous:true,parts:[{coords:[[2,5],[18,5]]}]}]};
+ assert.equal(v.layers.roads,true);
+ drawMapScene(canvas,{geometry,points:[point]},v,{showPins:false});
+ assert.ok(paints.includes(ROAD_STYLES.highway.fill));assert.ok(paints.includes(ROAD_STYLES.main.fill));assert.ok(paints.includes('#536d65'));
+ paints.length=0;fills.length=0;labels.length=0;v.layers.roads=false;
+ drawMapScene(canvas,{geometry,points:[point]},v,{showPins:false});
+ assert.ok(fills.includes(TERRAIN_PALETTE.land));
+ assert.ok(!paints.includes(ROAD_STYLES.highway.fill));assert.ok(!paints.includes(ROAD_STYLES.main.fill));assert.ok(!paints.includes('#536d65'));assert.ok(!labels.includes('Test Highway'));
+});
