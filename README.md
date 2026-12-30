@@ -135,3 +135,5 @@ The Atlas keeps native mission/import IDs and types unchanged, but now groups lo
 - Road routes draw actual source polyline segments. Waypoint approaches, tolerance-snapped gaps and disconnected/air/water directional legs are dashed; the route is not confirmation of navigability, grade separation, traffic rules, or in-game vehicle access. No visual repair crossings are added to the routing graph.
 - Keyboard pan/zoom and more generous mobile map controls. Existing storage keys and marker IDs remain unchanged.
 - Preserves the unreleased aircraft access reporting work: player-reported aircraft west of Tequesta excluded unless access is verified or retested; report and reset individual spawns locally. No global profile/leaderboard service is implemented by this build.
+
+Cloudflare continuous deployment enabled.
