@@ -71,3 +71,20 @@ export function cachedBasemap(canvas,ctx,{geometry,w,h,dpr,scale,invert,style,in
   const sw=(right-x)*cache.scale*cache.ratio,sh=(bottom-y)*cache.scale*cache.ratio;
   ctx.drawImage(cache.raster,sx,sy,sw,sh,0,0,w,h);return true;
 }
+
+// Preserve T junctions and shared vertices at every display scale. Split only
+// at identical coordinates. Never snap a crossing or add a graph edge.
+export function roadDisplayParts(roads){
+ const seen=new Set(),shared=new Set();
+ for(const road of roads)if(!road.uncertain)for(const p of road.coords){
+  const k=p.join(',');if(seen.has(k))shared.add(k);else seen.add(k);
+ }
+ return roads.map(road=>{
+  const parts=[],c=road.coords;let start=0;
+  for(let i=1;i<c.length-1;i++)if(shared.has(c[i].join(','))){
+   parts.push({coords:c.slice(start,i+1)});start=i;
+  }
+  if(!parts.length)return [road];
+  parts.push({coords:c.slice(start)});return parts;
+ });
+}

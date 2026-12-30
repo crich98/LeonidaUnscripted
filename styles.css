@@ -184,3 +184,10 @@ main{padding:14px 16px 22px;outline:none;max-width:1800px;margin:auto}main[data-
 .road-key small{font-size:12px;line-height:1.4}
 .release-version{font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}.mobile-version{display:none}
 @media(max-width:760px){.map-mode-toggle{top:9px;left:58px;font-size:12px;padding:9px 10px;min-height:44px}.map-controls{display:grid;grid-template-columns:repeat(2,minmax(44px,auto));gap:4px}.map-controls button{min-height:44px;min-width:44px}.map-controls [data-action="toggle-map-pois"]{grid-column:1/-1;min-height:44px}.map-controls [data-action="fit-route"],.map-controls [data-action="zoom-reset"]{font-size:11px;padding:7px}.map-layers summary{min-height:44px}.map-layers label{min-height:44px;font-size:13px}.map-layers[open]{z-index:4;max-height:calc(100% - 18px)}.mobile-version{display:block;color:var(--muted);font:400 10px/1.1 "DM Sans",Arial,sans-serif;letter-spacing:0;margin-top:2px;white-space:nowrap}}
+
+.atlas-road-legend{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;padding:11px 14px;background:#faf1de;color:#233e39;border-bottom:1px solid #cdbf9e;font-size:13px}
+.atlas-road-legend span{display:flex;align-items:center;gap:7px}
+.atlas-road-legend i{display:inline-block;width:26px}
+.rail-sample{border-top:2px dashed #536d65}
+.gap-sample{border-top:3px dashed #a24726}
+@media(max-width:600px){.atlas-road-legend{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;padding:10px}.atlas-road-legend strong{grid-column:1/-1}}

@@ -56,3 +56,23 @@ test('basemap cache blits during panning, rebuilds for settled zoom and invalida
   assert.equal(blits,6);assert.ok(canvases.every(c=>c.width*c.height<4100000));
  }finally{if(old===undefined)delete globalThis.OffscreenCanvas;else globalThis.OffscreenCanvas=old;}
 });
+
+import {roadDisplayParts} from '../src/map-performance.js';
+import {mapIndex,drawMapScene,ROAD_STYLES} from '../src/map-view.js';
+test('shared T junction survives overview simplification and nearby crossing stays detached',()=>{
+ const roads=[{kind:'main',coords:[[0,0],[5,.01],[10,0]]},{kind:'street',coords:[[5,.01],[5,5]]},{kind:'street',coords:[[6,-1],[6,1]]}];
+ const parts=roadDisplayParts(roads);
+ assert.equal(parts[0].length,2);assert.deepEqual(displayLine(parts[0][0],.4).at(-1),[5,.01]);
+ assert.equal(parts[2].length,1);
+});
+test('wide zoom keeps exact major-road links and paints all highway edges before fills',()=>{
+ const roads=[{kind:'highway',coords:[[0,0],[1,0]]},{kind:'highway',coords:[[1,0],[101,0]]},{kind:'main',coords:[[0,40],[101,40]]},{kind:'street',coords:[[0,0],[0,40]]},{kind:'minor',coords:[[1,0],[1,39.99]]}];
+ const geometry={roads},ix=mapIndex(geometry);assert.equal(ix.roads[3].link,true);assert.equal(ix.roads[4].link,false);
+ const paints=[],ctx=new Proxy({stroke(){paints.push(this.strokeStyle)}},{get:(o,k)=>k in o?o[k]:()=>{}});
+ const canvas={getContext:()=>ctx,getBoundingClientRect:()=>({width:300,height:220})};
+ const v=makeView();v.zoom=.2;v.layers.points=false;v.layers.labels=false;
+ drawMapScene(canvas,{geometry,points:[{source:'open',x:0,y:0,id:'p'}]},v);
+ const h=ROAD_STYLES.highway;
+ assert.deepEqual(paints.filter(c=>c===h.edge||c===h.fill),[h.edge,h.edge,h.fill,h.fill]);
+ assert.ok(paints.includes(ROAD_STYLES.street.fill));assert.ok(!paints.includes(ROAD_STYLES.minor.fill));
+});
