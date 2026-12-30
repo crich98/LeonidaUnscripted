@@ -13,7 +13,7 @@ createServer(async (req, res) => {
   try {
     const relative = decodeURIComponent(new URL(req.url, 'http://localhost').pathname).replace(/^\/+/, '') || 'index.html';
     const target = path.resolve(root, relative);
-    if (!target.startsWith(root + path.sep) || !Object.hasOwn(mime,path.extname(target)) || !(/^(index\.html|styles\.css|data-cache\.json|manifest\.webmanifest|service-worker\.js)$/.test(relative)||/^(src|assets)\//.test(relative)) || !(/^(index\.html|styles\.css|data-cache\.json|manifest\.webmanifest|service-worker\.js)$/.test(path.relative(root,target))||/^(src|assets)[\\/]/.test(path.relative(root,target)))) {
+    if (!target.startsWith(root + path.sep) || !Object.hasOwn(mime,path.extname(target)) || !(/^(index\.html|studio\.html|studio\.css|styles\.css|data-cache\.json|manifest\.webmanifest|service-worker\.js)$/.test(relative)||/^(src|assets)\//.test(relative)) || !(/^(index\.html|studio\.html|studio\.css|styles\.css|data-cache\.json|manifest\.webmanifest|service-worker\.js)$/.test(path.relative(root,target))||/^(src|assets)[\\/]/.test(path.relative(root,target)))) {
       res.writeHead(403); res.end('Forbidden'); return;
     }
     const info = await stat(target);

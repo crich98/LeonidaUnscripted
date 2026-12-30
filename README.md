@@ -159,3 +159,14 @@ Cloudflare continuous deployment enabled.
 - Applies 41 bounded, user-reviewed visual joins (including G24) plus two additional inferred gaps along G24’s aligned highway corridor to the Atlas and mission-map basemap; G24's three original main-road pieces are displayed as highway. All feedback was unverified; these are approximate display edits, not verified routing connections.
 - A separate geometric audit identifies 69 short lower-class pieces between exact, reciprocal highway anchors, plus nine facing cross-class gaps involving highways or main roads. Both inferred class and link corrections are enabled by default; disable the two road correction layers to inspect the original source.
 - Exact feature fingerprints and endpoints guard all applied edits. Six unsettled feedback cases remain unchanged. Original source roads, discovery progress and route graph are untouched.
+
+## v0.6.5 — Map Studio
+Click the star next to “Leonida field atlas” at the bottom of the desktop sidebar, or open `/studio.html` directly. The editor opens the same bundled community geometry as the Atlas. It is a local drafting tool, not authenticated administration: no browser can write the shared map.
+
+- **Roads:** click a line (zoom in first), choose from nearby candidates, reclassify or hide the entire original line or just the clicked edge.
+- **Draw land / water:** click free-form points, select a fill, save the closed polygon. Add, move or delete draft vertices.
+- **Edit boundaries:** select an existing land or surface ring (including water holes), then add, move or delete vertices. Only the selected ring displays handles. Zoom closer for dense vertices. The source order and dataset fingerprint guard edits.
+- **Connect roads:** click endpoints (nearby source endpoints snap) and add bends if needed; choose a road class. Connections are visual only, not routed.
+- Undo/redo, compare against published map, edit list, local draft autosave, and JSON export/import. Import replaces the local edit set and can be undone during the session. Existing discovery data is untouched.
+
+After reviewing an exported JSON, a repository maintainer can run `npm run studio:publish -- /path/to/Leonida_Map_Studio_Edits.json`, then `npm test` and `npm run build:web`. Review and commit the generated `src/studio-published.js` to publish via Cloudflare. A different geometry snapshot rejects the edit set instead of applying it to the wrong roads. All corrections are display-only; source data and routing graphs stay intact. Manual edits are not official verification of game geography. Freeform overlays paint land cover in edit order; source boundary edits preserve other rings.

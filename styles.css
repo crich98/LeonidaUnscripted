@@ -194,3 +194,4 @@ main{padding:14px 16px 22px;outline:none;max-width:1800px;margin:auto}main[data-
 
 .atlas-road-legend .gap-review-sample{width:12px;height:12px;flex:none;border:2px solid #a02670;border-radius:50%;background:#fff5df}
 .road-reference{color:#285c5e;text-decoration:underline;text-underline-offset:3px;font-size:12px}
+.sidebar-compass{color:inherit;text-decoration:none;cursor:pointer}.sidebar-compass:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
