@@ -1,4 +1,4 @@
-# Leonida Unscripted — v0.6.3
+# Leonida Unscripted — v0.6.4
 
 ## v0.5.6 — Atlas-first navigation and smart map density
 
@@ -154,3 +154,8 @@ Cloudflare continuous deployment enabled.
 - Preserve normal width on exact, straight same-class arterial/highway subdivisions, while keeping short ramps compact. Connector widths respect current zoom. Optional all-road-class view bypasses visibility thresholds.
 - Optional purple review rings at street zoom indicate reciprocal, closely spaced, facing source endpoints of the same class; they are candidates, not confirmed missing roads. They do not alter routing or source coordinates. No roads, names or classes are imported from the reference map.
 - Whole-map land coverage screening and visual comparison found two additional developed blocks at Rockridge and Washington Beach. Bounded, fingerprint-guarded, street-supported display envelopes improve those visible holes without filling entire waterways. **Reviewed land corrections** toggles the raw land display. Muted enclosed-water color and lighter subpixel coastline outlines improve marsh readability while preserving original islands/channels. See [road and land review](docs/road-and-land-review-v063.md) for scope, limitations and reproducible screening.
+
+### v0.6.4 — Player-informed road continuity
+- Applies 41 bounded, user-reviewed visual joins (including G24) plus two additional inferred gaps along G24’s aligned highway corridor to the Atlas and mission-map basemap; G24's three original main-road pieces are displayed as highway. All feedback was unverified; these are approximate display edits, not verified routing connections.
+- A separate geometric audit identifies 69 short lower-class pieces between exact, reciprocal highway anchors, plus nine facing cross-class gaps involving highways or main roads. Both inferred class and link corrections are enabled by default; disable the two road correction layers to inspect the original source.
+- Exact feature fingerprints and endpoints guard all applied edits. Six unsettled feedback cases remain unchanged. Original source roads, discovery progress and route graph are untouched.

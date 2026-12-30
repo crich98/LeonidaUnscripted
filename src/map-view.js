@@ -1,3 +1,4 @@
+import {roadReviewDraft,majorClassDraft} from './road-review-draft.js';
 import {atlasGroupId,atlasGroupInfo,atlasGroupColor} from './atlas-filters.js';
 import {boundsOf,projectPoint,isAligned} from './map-engine.js';
 import {reviewedMapRepairs} from './map-repairs.js';
@@ -61,7 +62,7 @@ function projectedPoints(points){
   const result={items,index:spatialIndex(items),aligned:items.some(i=>i.aligned),bounds:boundsOf(items.map(i=>i.q)),byId:new Map(items.map(i=>[i.p.id,i]))};pointCache.set(points,result);return result;
 }
 export function routeBounds(route){const all=(route?.waypoints||[]).map(p=>p.projected).filter(Boolean);for(const l of route?.legs||[])all.push(...(l.path||[]));return all.length?extend(boundsOf(all),18):null;}
-export function makeView(mode='atlas'){return {zoom:1,dx:0,dy:0,focus:null,overview:false,navigation:mode==='director',drawn:[],emphasis:'all',backgroundOpacity:.30,density:'clean',layers:{route:mode!=='atlas',objectives:mode!=='atlas',points:mode==='atlas',terrain:true,labels:true,districts:true,landmarks:true,streetNames:true,isolatedRoads:false,landRepairs:true,allRoads:false,roadGaps:false},drag:null,interacting:false};}
+export function makeView(mode='atlas'){return {zoom:1,dx:0,dy:0,focus:null,overview:false,navigation:mode==='director',drawn:[],emphasis:'all',backgroundOpacity:.30,density:'clean',layers:{route:mode!=='atlas',objectives:mode!=='atlas',points:mode==='atlas',terrain:true,labels:true,districts:true,landmarks:true,streetNames:true,isolatedRoads:false,landRepairs:true,allRoads:false,roadGaps:false,reviewedRoadDraft:true,majorClassDraft:true,crossClassGaps:false},drag:null,interacting:false};}
 function path(ctx,coords,xy){if(!coords?.length)return;const first=xy(coords[0]);ctx.moveTo(...first);for(let i=1;i<coords.length;i++)ctx.lineTo(...xy(coords[i]));}
 // Draw each polygon separately: its inner rings are water, while another
 // polygon inside that water is a separate island. Never globally XOR land.
@@ -234,7 +235,12 @@ function drawBaseGeometry(ctx,indexed,palette,layers,navigation,scale,w,h,xy,vis
   if(layers.terrain){for(const layer of SURFACE_ORDER){ctx.fillStyle=palette[layer];for(const p of ix.surface[layer].query(visible))drawPoly(ctx,p,xy);if(layer==='urban')if(layers.landRepairs!==false)for(const p of indexed.repairs.patches)if(overlaps(p.b,visible))drawPoly(ctx,p,xy);}}
   const factor=Math.min(1.65,Math.max(.72,Math.sqrt(scale)));
   for(const l of indexed.repairs.crossings)if(overlaps(l.b,visible))stroke(ctx,l.coords,xy,2.2*factor,'#887b63',[3,2]);
-  const visibleRoads=ix.roads.query(visible),groups=new Map();
+  const baseVisible=ix.roads.query(visible),groups=new Map();
+  const review=layers.reviewedRoadDraft?roadReviewDraft(indexed.roads):null;
+  const suggestions=layers.majorClassDraft||layers.crossClassGaps?majorClassDraft(indexed.roads):null;
+  const visibleRoads=review||suggestions?baseVisible.map(r=>{const kind=review?.classes.get(r)||(layers.majorClassDraft?suggestions?.classes.get(r):null);return kind&&kind!==r.kind?{...r,kind,continuous:true}:r;}):baseVisible;
+  if(review)for(const p of review.patches)if(overlaps(p.b,visible))visibleRoads.push(p);
+  if(layers.majorClassDraft&&suggestions)for(const p of suggestions.patches)if(overlaps(p.b,visible))visibleRoads.push(p);
   // Quantize widths so compact ramps can share a path/stroke instead of drawing
   // thousands of independent strokes. Draw low-priority/compact paths first.
   for(const kind of ['minor','street','main','highway']){
@@ -270,6 +276,11 @@ function drawBaseGeometry(ctx,indexed,palette,layers,navigation,scale,w,h,xy,vis
     for(const g of indexed.gapIndex.query(visible)){const [x,y]=xy(g.p);ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();ctx.stroke();}
     ctx.restore();
   }
+  if(layers.crossClassGaps&&scale>=1.5&&suggestions){
+    ctx.save();ctx.strokeStyle='#b85a20';ctx.lineWidth=2;ctx.fillStyle='#fff5df';
+    for(const g of suggestions.cross){const p=[(g.ends[0][0]+g.ends[1][0])/2,(g.ends[0][1]+g.ends[1][1])/2];if(p[0]<visible.minX||p[0]>visible.maxX||p[1]<visible.minY||p[1]>visible.maxY)continue;const [x,y]=xy(p);ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();ctx.stroke();}
+    ctx.restore();
+  }
   if(scale>.85&&!navigation){ctx.beginPath();for(const l of ix.rails.query(visible))path(ctx,displayLine(l,scale),xy);ctx.lineWidth=1.15*factor;ctx.strokeStyle='#536d65';ctx.setLineDash([2,3]);ctx.stroke();ctx.setLineDash([]);}
   if(layers.districts!==false&&scale>=1.1&&!navigation){
     ctx.save();ctx.lineWidth=1.2;ctx.strokeStyle='#635381a0';ctx.setLineDash([5,4]);ctx.beginPath();
@@ -283,7 +294,7 @@ export function drawMapScene(canvas,data,view,{points=data.points,route=null,sel
   const navigation=Boolean(view.navigation),palette=navigation?NAVIGATION_PALETTE:TERRAIN_PALETTE;
   // Culling and rasterization are independent of markers and mission state.
   if(geo){
-    const style=[navigation,layers.terrain,layers.districts,layers.isolatedRoads,layers.landRepairs,layers.allRoads,layers.roadGaps].join('|');
+    const style=[navigation,layers.terrain,layers.districts,layers.isolatedRoads,layers.landRepairs,layers.allRoads,layers.roadGaps,layers.reviewedRoadDraft,layers.majorClassDraft,layers.crossClassGaps].join('|');
     const cached=cachedBasemap(canvas,ctx,{geometry:data.geometry,w,h,dpr,scale,invert,style,interacting:view.interacting},(base,bw,bh,bxy,bounds)=>drawBaseGeometry(base,indexed,palette,layers,navigation,scale,bw,bh,bxy,bounds));
     if(!cached)drawBaseGeometry(ctx,indexed,palette,layers,navigation,scale,w,h,xy,visible);
   }else{ctx.fillStyle='#e9dfc4';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#c8c0a8';ctx.lineWidth=.6;for(let x=0;x<w;x+=35){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}for(let y=0;y<h;y+=35){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}}
