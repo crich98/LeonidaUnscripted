@@ -1,0 +1,9 @@
+// Difficulty controls pressure; the selected activity style controls genre.
+export const DIFFICULTIES={
+  relaxed:{name:'Relaxed',severity:22,maxEvents:1,complicationChance:.20,branchChance:.36,minStops:2,maxStops:4},
+  balanced:{name:'Balanced',severity:55,maxEvents:2,complicationChance:.43,branchChance:.46,minStops:3,maxStops:5},
+  hard:{name:'Hard',severity:80,maxEvents:3,complicationChance:.65,branchChance:.55,minStops:3,maxStops:6},
+  extreme:{name:'Extreme',severity:100,maxEvents:4,complicationChance:.80,branchChance:.64,minStops:4,maxStops:6},
+};
+export function difficultyFor(s={}){const key=s.difficulty&&DIFFICULTIES[s.difficulty]?s.difficulty:!s.difficulty&&Number.isFinite(s.excitement)?(s.excitement<35?'relaxed':s.excitement<70?'balanced':s.excitement<90?'hard':'extreme'):'balanced';return {key,...DIFFICULTIES[key]};}
+export function rateMission(m){const stages=m.stages||[],config=difficultyFor(m.settings),events=m.complications||[],risk=stages.reduce((n,st)=>n+((({bank:15,store:9,payday:11,jewelry:13,pawn:10,liquor:9,'restaurant-hit':7,'clothing-hit':7,knife:10,bridge:9,jump:8,basejump:8,race:7,plane:4,boat:3,fish:3,collect:2})[st.activityId])||0),0);const switches=stages.filter(st=>st.input!==st.output).length;const utilization=(m.feasibility?.estimateMinutes||0)/Math.max(1,m.duration);const score=Math.min(100,Math.round(6+stages.length*5+risk+switches*4+utilization*14+events.filter(e=>e.status==='accepted').length*7+((m.conditionIds||[]).length*6)));return {preset:config.name,score,label:score<35?'Easy':score<55?'Moderate':score<75?'Challenging':'Demanding',factors:[`${stages.length} mapped stages`,`${switches} transport changes`,`${Math.round(utilization*100)}% of session budget`,`${events.filter(e=>e.status==='accepted').length} accepted complications`]};}
