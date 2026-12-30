@@ -1,5 +1,5 @@
-import {drawMapScene,makeView,mapIndex,mapTransform,studioRoadCatalog,publishedStudioEdits,bindMapCanvas,zoomAt} from './map-view.js';
-import {emptyStudio,prepareStudioEdits,roadKey,nearestStudioRoads,terrainJoinRing,STUDIO_KEY} from './studio-edits.js';
+import {drawMapScene,makeView,mapIndex,mapTransform,studioRoadCatalog,publishedStudioEdits,bindMapCanvas,zoomAt} from './map-view.js?v=0.6.8';
+import {emptyStudio,prepareStudioEdits,roadKey,nearestStudioRoads,terrainJoinRing,STUDIO_KEY} from './studio-edits.js?v=0.6.8';
 import {geometryFingerprint} from './map-quality.js';
 import {boundsOf} from './map-engine.js';
 import {spatialIndex} from './map-performance.js';
