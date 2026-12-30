@@ -4,11 +4,8 @@
 // Fingerprints prevent applying these corrections to unrelated geometry.
 import {boundsOf} from './map-engine.js';
 
-export function geometryFingerprint(coords){
-  let h=2166136261;
-  for(const c of JSON.stringify(coords))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;
-  return h.toString(16);
-}
+import {geometryFingerprint} from './map-quality.js';
+export {geometryFingerprint};
 const reviewedHoles=new Map([
   ['2bd758d1','Waning Sands: urban land gap with 20 mapped roads and ground POIs'],
   ['a4ba7fe5','Catalan Island: missing developed area with streets and ground POIs'],

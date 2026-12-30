@@ -1,3 +1,4 @@
+import {reviewedRoadFragment} from './map-quality.js';
 // Common coordinate system: Open GTA 6 Map's documented 1024-unit square.
 // Its x axis runs east and y axis south. GTA6.GG uses native game units.
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
@@ -77,7 +78,7 @@ export function buildRoadGraph(roads=[],tolerance=.22) {
   const bucket=p=>[Math.floor(p[0]/tolerance),Math.floor(p[1]/tolerance)];
   const nodeFor=p=>{const [cx,cy]=bucket(p);let best=null,bestD=tolerance;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)for(const i of cells.get(`${cx+dx},${cy+dy}`)||[]){const d=distance(p,nodes[i].p);if(d<=bestD){best=i;bestD=d;}}if(best!==null)return best;const id=nodes.length;nodes.push({p,edges:[]});const k=`${cx},${cy}`;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(id);return id;};
   const edge=(a,b,kind,coords,start,end)=>{if(a===b)return;const d=distance(nodes[a].p,nodes[b].p);if(d<.0001)return;nodes[a].edges.push({to:b,length:d,kind,coords,start,end});nodes[b].edges.push({to:a,length:d,kind,coords,start:end,end:start});};
-  for(const road of roads){const coords=road.coords??[];let last=null,start=0;for(let i=0;i<coords.length;i++){const p=coords[i];if(!validPair(p)){last=null;continue;}const idx=nodeFor(p);if(last===null){last=idx;start=i;}else if(last!==idx){edge(last,idx,road.kind,coords,start,i);last=idx;start=i;}}}
+  for(const road of roads){if(reviewedRoadFragment(road))continue;const coords=road.coords??[];let last=null,start=0;for(let i=0;i<coords.length;i++){const p=coords[i];if(!validPair(p)){last=null;continue;}const idx=nodeFor(p);if(last===null){last=idx;start=i;}else if(last!==idx){edge(last,idx,road.kind,coords,start,i);last=idx;start=i;}}}
   // Identify connected components for snap selection and fast failure.
   const components=new Int32Array(nodes.length).fill(-1),sizes=[];for(let i=0;i<nodes.length;i++){if(components[i]!==-1)continue;const id=sizes.length,queue=[i];components[i]=id;for(let q=0;q<queue.length;q++)for(const e of nodes[queue[q]].edges){if(components[e.to]===-1){components[e.to]=id;queue.push(e.to);}}sizes.push(queue.length);}
   return {nodes,roadCount:roads.length,components,sizes};

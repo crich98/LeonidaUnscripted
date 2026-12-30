@@ -106,9 +106,34 @@ export function setCategoryVisibility(hidden,keys,visible){for(const key of keys
 export const categoryVisible=(point,hidden)=>!hidden.has(atlasCategoryKey(point));
 export function groupCategoryState(group,hidden){const visible=group.items.filter(i=>!hidden.has(i.key)).length;return {checked:visible===group.items.length,partial:visible>0&&visible<group.items.length,visible,total:group.items.length};}
 export function onlyAtlasGroup(hidden,groups,id){for(const g of groups)setCategoryVisibility(hidden,g.items.map(x=>x.key),g.type===id);return hidden;}
+const sortCache=new WeakMap();
 export function sortAtlasPoints(points,mode='category'){
  if(mode==='source')return points;
+ let modes=sortCache.get(points);if(!modes){modes=new Map();sortCache.set(points,modes);}
+ if(modes.has(mode))return modes.get(mode);
  const tagged=points.map(p=>({p,info:atlasGroupInfo(p),label:atlasCategoryLabel(p)||raw(p)}));
  tagged.sort((a,b)=>(mode==='category'?a.info.rank-b.info.rank||collator.compare(a.label,b.label):mode==='region'?collator.compare(a.p.region||'',b.p.region||''):0)||collator.compare(a.p.name||'',b.p.name||'')||collator.compare(a.p.id||'',b.p.id||''));
- return tagged.map(x=>x.p);
+ const sorted=tagged.map(x=>x.p);modes.set(mode,sorted);return sorted;
+}
+
+
+// The same filter result is reused on every camera frame. A change to any
+// filter or exact set membership (including same-size changes) invalidates it.
+export function createAtlasFilter(){
+ let source,lastKey,lastResult,metadata=new WeakMap();
+ return (points,filter,hidden,found)=>{
+  const q=String(filter.query||'').toLowerCase().trim(),region=filter.region||'All Leonida',hide=Boolean(filter.hideFound);
+  const key=JSON.stringify([q,region,hide,[...hidden],hide?[...found]:[]]);
+  if(source===points&&key===lastKey)return lastResult;
+  if(source!==points){source=points;metadata=new WeakMap();}
+  lastKey=key;
+  if(!q&&region==='All Leonida'&&!hidden.size&&(!hide||!found.size))return lastResult=points;
+  return lastResult=points.filter(p=>{
+   if(hide&&found.has(p.id)||region!=='All Leonida'&&p.region!==region)return false;
+   let m=metadata.get(p);if(!m){m={};metadata.set(p,m);}
+   if(hidden.size&&hidden.has(m.key??=atlasCategoryKey(p)))return false;
+   if(q){m.search??=`${p.name} ${p.rawCategory} ${atlasGroupInfo(p).label} ${atlasCategoryLabel(p)} ${p.region} ${p.district||''}`.toLowerCase();if(!m.search.includes(q))return false;}
+   return true;
+  });
+ };
 }

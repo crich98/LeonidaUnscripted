@@ -1,4 +1,4 @@
-# Leonida Unscripted — v0.5.6
+# Leonida Unscripted — v0.6.1
 
 ## v0.5.6 — Atlas-first navigation and smart map density
 
@@ -137,3 +137,10 @@ The Atlas keeps native mission/import IDs and types unchanged, but now groups lo
 - Preserves the unreleased aircraft access reporting work: player-reported aircraft west of Tequesta excluded unless access is verified or retested; report and reset individual spawns locally. No global profile/leaderboard service is implemented by this build.
 
 Cloudflare continuous deployment enabled.
+
+### v0.6.1 — Atlas performance & road quality
+
+- Viewport spatial indexes for roads, terrain, rail, and markers; cached atlas filters and list sorting.
+- Overscanned, bounded raster basemap reuses pixels while panning and during small interactive zoom changes. Labels return after movement settles, and road display geometry uses subpixel simplification without changing the routing graph.
+- Seventeen reviewed disconnected community road fragments around the airport and Gloriana Key are hidden by default and excluded from routing. Enable **Unverified detached road details** to inspect them as dashed lines. These are topology-based flags, not verified claims that the roads do not exist in-game.
+- Compact styling for short highway and arterial subdivisions reduces overlapping casing. All source geography, markers, saved discovery IDs, and mission data remain intact.
