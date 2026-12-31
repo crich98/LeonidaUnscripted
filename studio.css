@@ -3,3 +3,5 @@
 .studio-road-toggle{display:flex;align-items:center;gap:6px;margin-left:auto;padding:4px 8px;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}.studio-road-toggle input{width:17px;height:17px;accent-color:#245c55;margin:0}@media(max-width:800px){.studio-road-toggle{margin-left:0;min-height:32px}}
 
 .studio-lock-toggle{display:flex;align-items:center;gap:6px;padding:4px 8px;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}.studio-lock-toggle input{width:17px;height:17px;accent-color:#245c55;margin:0}.studio-lock-toggle:has(input:checked){background:#d9e7d8;border-radius:5px}#join-width{width:100%;accent-color:#245c55}#join-width-value{display:block;text-align:right;font-weight:400}
+
+#merge-picker{padding:8px;border:1px solid #b8ad92;border-radius:5px;margin:8px 0}#choose-merge{width:100%}#error{background:#fce5cf;border:1px solid #be8266;border-radius:5px;padding:8px}#studio-canvas[data-locked="true"]{cursor:crosshair}

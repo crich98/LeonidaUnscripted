@@ -42,7 +42,7 @@ test('terrain palette is keyed to actual source land-cover classes and can be tu
  const rings=[[[0,0],[10,0],[10,10],[0,10]]],data={points:[{id:'p',name:'P',source:'open',x:5,y:5}],geometry:{land:[{rings}],surface:['park','paved','shallow','sand','urban'].map(layer=>({layer,rings})),labels:[],roads:[]}};
  const v=makeView();drawMapScene(canvas,data,v,{showPins:false});
  assert.deepEqual(paint.slice(0,7),[TERRAIN_PALETTE.water,TERRAIN_PALETTE.shallow,TERRAIN_PALETTE.land,...SURFACE_ORDER.map(x=>TERRAIN_PALETTE[x])]);
- assert.equal(new Set(TERRAIN_LEGEND.map(([key])=>TERRAIN_PALETTE[key])).size,8);
+ assert.equal(new Set(TERRAIN_LEGEND.map(([key])=>TERRAIN_PALETTE[key])).size,9);
  paint.length=0;v.layers.terrain=false;drawMapScene(canvas,data,v,{showPins:false});
  assert.deepEqual(paint,[TERRAIN_PALETTE.water,TERRAIN_PALETTE.neutral]);
 });

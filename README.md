@@ -182,3 +182,13 @@ Versioned editor script and stylesheet URLs prevent older cached code from loadi
 
 ### v0.6.9 — Topology editing
 Merge shapes selects two touching or overlapping matching-fill outlines, removes internal seams, and preserves holes. For water holes in the same mainland polygon, the union remains a hole. Merged geometry is editable and sources are hidden, not deleted; undo/export retain the original source edits. Join vertices welds adjacent handles or snaps one handle onto a neighboring boundary. The original connector is renamed Fill gap. Disconnected or point-only shapes require aligning edges or adding a connector first.
+
+### Building footprints (v0.6.10)
+
+The atlas includes 2,634 community-mapped building polygons from Open GTA 6 Map
+([surface.json](https://github.com/fbritoferreira/gta6/blob/main/public/data/surface.json),
+source blob `c3c486681c51fb5d0273c5bff4989b6313ba09ca`, CC BY 4.0).
+The separately pinned layer retains the original map coordinates and existing
+Studio draft snapshot. Buildings appear when zoomed in, can be disabled in map
+layers, and can be selected and edited in Studio. Coverage is incomplete;
+footprints do not establish interior access, gameplay availability, or routes.

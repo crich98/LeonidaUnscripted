@@ -128,3 +128,34 @@ test('topology: enclosed water merges remain holes in their original mainland po
  const e=mergeStudioShapes(geo,prep([]),['hole:land:0:1','hole:land:0:2'],'water');
  const d=prep([e]);assert.equal(d.mergedHoles.length,1);assert.equal(d.terrain.length,0);assert.equal(studioShape(geo,d,'land:0').rings.length,2);
 });
+
+test('building footprint import is real mapped geometry and preserves the existing map snapshot',async()=>{
+ const {geometry}=JSON.parse(await readFile(new URL('../data-cache.json',import.meta.url)));
+ const {buildingFootprints,studioShape,studioSnapshot}=await import('../src/studio-edits.js');
+ const source=(await import('../src/building-footprints.js')).default;
+ const buildings=buildingFootprints(geometry);
+ assert.equal(buildings.length,2634);assert.equal(source.sourceBlob,'c3c486681c51fb5d0273c5bff4989b6313ba09ca');
+ assert.equal(mapIndex(geometry).buildings.length,2634);
+ assert.ok(buildings.every(p=>p.layer==='building'&&p.rings.every(r=>r.length>=3&&r.every(q=>q.length===2&&q.every(Number.isFinite)))));
+ assert.equal(studioSnapshot(geometry),studioSnapshot({...geometry,buildings}));
+ const raw=emptyStudio(geometry),catalog=new Map();
+ const first=studioShape(geometry,prepareStudioEdits(geometry,raw,catalog),'buildings:0');
+ assert.equal(first.fill,'building');
+ const ring=[[420,550],[424,550],[424,554],[420,554]];
+ const edit={id:'building-edit',type:'ring',layer:'buildings',polygon:0,ringIndex:0,fingerprint:geometryFingerprint(buildings[0].rings[0]),ring};
+ const prep=prepareStudioEdits(geometry,{...raw,edits:[edit,{id:'new-building',type:'terrain',fill:'building',ring}]},catalog);
+ assert.deepEqual(studioShape(geometry,prep,'buildings:0').rings[0],ring);
+ assert.equal(prep.terrain[0].fill,'building');
+ assert.deepEqual(prepareStudioEdits(geometry,JSON.parse(JSON.stringify(prep.raw)),catalog).raw,prep.raw);
+});
+test('mixed fills merge with chosen result and remain editable',async()=>{
+ const {mergeStudioShapes,studioShape}=await import('../src/studio-edits.js');
+ const a={type:'terrain',id:'a',fill:'park',ring:[[0,0],[4,0],[4,4],[0,4]]};
+ const b={type:'terrain',id:'b',fill:'urban',ring:[[2,0],[6,0],[6,4],[2,4]]};
+ const prep=draft([a,b]),merged=mergeStudioShapes(g,prep,['terrain:a','terrain:b'],'merged','building');
+ const final=draft([a,b,merged]);
+ assert.equal(final.terrain.length,1);
+ assert.equal(studioShape(g,final,'merge:merged').fill,'building');
+ assert.equal(final.hiddenShapes.size,2);
+ assert.deepEqual(draft(JSON.parse(JSON.stringify(final.raw)).edits).raw,final.raw);
+});
