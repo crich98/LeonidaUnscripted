@@ -1,6 +1,6 @@
 import {geometryFingerprint,roadLength} from './map-quality.js';
 import {boundsOf} from './map-engine.js';
-import {openRing,pointInPolygon,unionTerrainPolygons} from './studio-topology.js?v=0.6.10';
+import {openRing,pointInPolygon,unionTerrainPolygons} from './studio-topology.js?v=0.6.11';
 import buildingData from './building-footprints.js';
 export const buildingFootprints=g=>g?.source==='open'&&g?.surface?.length?buildingData.footprints:[];
 export const STUDIO_KEY='lu:map-studio-v1';

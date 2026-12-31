@@ -1,6 +1,7 @@
 import publishedStudio from './studio-published.js';
-import {prepareStudioEdits,applyStudioRoad,roadKey,buildingFootprints} from './studio-edits.js?v=0.6.10';
+import {prepareStudioEdits,applyStudioRoad,roadKey,buildingFootprints} from './studio-edits.js?v=0.6.11';
 import {roadReviewDraft,majorClassDraft} from './road-review-draft.js';
+import {roadContinuityLayer} from './road-continuity-layer.js';
 import {atlasGroupId,atlasGroupInfo,atlasGroupColor} from './atlas-filters.js';
 import {boundsOf,projectPoint,isAligned} from './map-engine.js';
 import {reviewedMapRepairs} from './map-repairs.js';
@@ -65,7 +66,7 @@ function projectedPoints(points){
   const result={items,index:spatialIndex(items),aligned:items.some(i=>i.aligned),bounds:boundsOf(items.map(i=>i.q)),byId:new Map(items.map(i=>[i.p.id,i]))};pointCache.set(points,result);return result;
 }
 export function routeBounds(route){const all=(route?.waypoints||[]).map(p=>p.projected).filter(Boolean);for(const l of route?.legs||[])all.push(...(l.path||[]));return all.length?extend(boundsOf(all),18):null;}
-export function makeView(mode='atlas'){return {zoom:1,dx:0,dy:0,focus:null,overview:false,navigation:mode==='director',drawn:[],emphasis:'all',backgroundOpacity:.30,density:'clean',layers:{route:mode!=='atlas',objectives:mode!=='atlas',points:mode==='atlas',terrain:true,buildings:true,roads:true,labels:true,districts:true,landmarks:true,streetNames:true,isolatedRoads:false,landRepairs:true,allRoads:false,roadGaps:false,reviewedRoadDraft:true,majorClassDraft:true,crossClassGaps:false},drag:null,interacting:false};}
+export function makeView(mode='atlas'){return {zoom:1,dx:0,dy:0,focus:null,overview:false,navigation:mode==='director',drawn:[],emphasis:'all',backgroundOpacity:.30,density:'clean',layers:{route:mode!=='atlas',objectives:mode!=='atlas',points:mode==='atlas',terrain:true,buildings:true,roads:true,labels:true,districts:true,landmarks:true,streetNames:true,isolatedRoads:false,landRepairs:true,allRoads:false,roadGaps:false,reconstructedRoads:true,originalRoads:false,reviewedRoadDraft:true,majorClassDraft:true,crossClassGaps:false},drag:null,interacting:false};}
 function path(ctx,coords,xy){if(!coords?.length)return;const first=xy(coords[0]);ctx.moveTo(...first);for(let i=1;i<coords.length;i++)ctx.lineTo(...xy(coords[i]));}
 // Draw each polygon separately: its inner rings are water, while another
 // polygon inside that water is a separate island. Never globally XOR land.
@@ -233,8 +234,8 @@ function drawRoadLabels(ctx,roads,xy,scale,w,h,used){ctx.save();ctx.font='700 11
 // Studio catalog shares the actual rendered source and inferred road identities.
 export function studioRoadCatalog(indexed){
  if(indexed.studioCatalog)return indexed.studioCatalog;
- const review=roadReviewDraft(indexed.roads),suggestions=majorClassDraft(indexed.roads);
- const roads=[...indexed.roads.map(r=>({...r,kind:review.classes.get(r)||suggestions.classes.get(r)||r.kind})),...review.patches,...suggestions.patches];
+ const review=roadReviewDraft(indexed.roads),suggestions=majorClassDraft(indexed.roads),rebuilt=roadContinuityLayer(indexed.roads);
+ const roads=[...indexed.roads.map(r=>({...r,kind:review.classes.get(r)||rebuilt.classes.get(r)||suggestions.classes.get(r)||r.kind})),...review.patches,...suggestions.patches,...rebuilt.patches];
  return indexed.studioCatalog=new Map(roads.map(r=>[roadKey(r),r]));
 }
 export function publishedStudioEdits(geometry,indexed=mapIndex(geometry)){
@@ -267,41 +268,46 @@ function drawBaseGeometry(ctx,indexed,palette,layers,navigation,scale,w,h,xy,vis
   for(const p of studio?.terrain||[])if((p.fill!=='building'||(layers.buildings!==false&&(scale>=1.8||layers.allRoads)))&&overlaps(p.b,visible)){ctx.fillStyle=palette[p.fill];drawPoly(ctx,p,xy);}
   if(layers.roads!==false){
   const factor=Math.min(1.65,Math.max(.72,Math.sqrt(scale)));
-  for(const l of indexed.repairs.crossings)if(overlaps(l.b,visible))stroke(ctx,l.coords,xy,2.2*factor,'#887b63',[3,2]);
+  if(!layers.originalRoads)for(const l of indexed.repairs.crossings)if(overlaps(l.b,visible))stroke(ctx,l.coords,xy,2.2*factor,'#887b63',[3,2]);
   const baseVisible=ix.roads.query(visible),groups=new Map();
-  const review=layers.reviewedRoadDraft?roadReviewDraft(indexed.roads):null;
-  const suggestions=layers.majorClassDraft||layers.crossClassGaps?majorClassDraft(indexed.roads):null;
-  let visibleRoads=review||suggestions?baseVisible.map(r=>{const kind=review?.classes.get(r)||(layers.majorClassDraft?suggestions?.classes.get(r):null);return kind&&kind!==r.kind?{...r,kind,continuous:true}:r;}):baseVisible;
+  const review=!layers.originalRoads&&layers.reviewedRoadDraft?roadReviewDraft(indexed.roads):null;
+  const suggestions=!layers.originalRoads&&(layers.majorClassDraft||layers.crossClassGaps)?majorClassDraft(indexed.roads):null;
+  const rebuilt=!layers.originalRoads&&layers.reconstructedRoads?roadContinuityLayer(indexed.roads):null;
+  let visibleRoads=review||suggestions||rebuilt?baseVisible.map(r=>{const kind=review?.classes.get(r)||rebuilt?.classes.get(r)||(layers.majorClassDraft?suggestions?.classes.get(r):null);return kind&&kind!==r.kind?{...r,kind,continuous:true}:r;}):baseVisible;
   if(review)for(const p of review.patches)if(overlaps(p.b,visible))visibleRoads.push(p);
   if(layers.majorClassDraft&&suggestions)for(const p of suggestions.patches)if(overlaps(p.b,visible))visibleRoads.push(p);
-  if(studio?.roads.size)visibleRoads=visibleRoads.flatMap(r=>applyStudioRoad(r,studio));
-  if(studio?.links.length)visibleRoads=[...visibleRoads,...studio.links.filter(r=>overlaps(r.b,visible))];
+  if(rebuilt?.valid)visibleRoads.push(...rebuilt.index.query(visible));
+  if(studio?.roads.size&&!layers.originalRoads)visibleRoads=visibleRoads.flatMap(r=>applyStudioRoad(r,studio));
+  if(studio?.links.length&&!layers.originalRoads)visibleRoads=[...visibleRoads,...studio.links.filter(r=>overlaps(r.b,visible))];
   // Quantize widths so compact ramps can share a path/stroke instead of drawing
   // thousands of independent strokes. Draw low-priority/compact paths first.
   for(const kind of ['minor','street','main','highway']){
     const normal=roadStyle(kind,scale,navigation,layers.allRoads);
     const style=normal||roadStyle(kind,scale,navigation,true);
-    for(const l of visibleRoads){if(l.kind!==kind||l.uncertain||(!normal&&!l.link))continue;
-      const width=Math.max(.65,Math.round((l.continuous?style.width:compactRoadWidth(kind,l.length,scale,style.width))*4)/4);
+    for(const l of visibleRoads){if(l.kind!==kind||l.uncertain||(!normal&&(!l.link||rebuilt?.valid)))continue;
+      // Uniform hierarchy eliminates the narrow, dark breaks created by short
+      // source subdivisions. At overview, reduce the whole network equally.
+      const w=rebuilt?.valid?style.width*Math.min(1,Math.max(.70,Math.sqrt(scale)*1.12)):(l.continuous?style.width:compactRoadWidth(kind,l.length,scale,style.width));
+      const width=Math.max(.65,Math.round(w*4)/4);
       const key=kind+'|'+width;let group=groups.get(key);if(!group){group={style,width,kind,lines:[]};groups.set(key,group);}group.lines.push(l);}
   }
   const ordered=[...groups.values()].sort((a,b)=>['minor','street','main','highway'].indexOf(a.kind)-['minor','street','main','highway'].indexOf(b.kind)||a.width-b.width);
-  // Finish every casing in a class before laying down interiors. Otherwise
-  // adjacent width batches stamp dark end caps across the previous section.
-  for(const kind of ['minor','street','main','highway']){
-    const batches=ordered.filter(g=>g.kind===kind);
-    for(const g of batches){
-      const target=typeof Path2D==='function'?new Path2D():null;
-      g.trace=pen=>{for(const l of g.lines)for(const part of l.parts)path(pen,displayLine(part,scale),xy);};
-      if(target)g.trace(target);g.shape=target;
-    }
-    for(const edge of [true,false])for(const g of batches){
-      ctx.lineJoin='round';ctx.lineCap='round';
-      ctx.lineWidth=edge?g.width:Math.max(.48,g.width*(1-2*g.style.casing/g.style.width));
-      ctx.strokeStyle=edge?g.style.edge:g.style.fill;
-      if(g.shape)ctx.stroke(g.shape);else{ctx.beginPath();g.trace(ctx);ctx.stroke();}
-    }
+  // Build the paths once. In the rebuilt network, paint all casings before
+  // all interiors so the outline of a neighboring class cannot stamp dark
+  // caps across a junction. Higher road classes are still filled last.
+  for(const g of ordered){
+    const target=typeof Path2D==='function'?new Path2D():null;
+    g.trace=pen=>{for(const l of g.lines)for(const part of l.parts)path(pen,displayLine(part,scale),xy);};
+    if(target)g.trace(target);g.shape=target;
   }
+  const paint=(g,edge)=>{
+    ctx.lineJoin='round';ctx.lineCap='round';
+    ctx.lineWidth=edge?g.width:Math.max(.48,g.width*(1-2*g.style.casing/g.style.width));
+    ctx.strokeStyle=edge?g.style.edge:g.style.fill;
+    if(g.shape)ctx.stroke(g.shape);else{ctx.beginPath();g.trace(ctx);ctx.stroke();}
+  };
+  if(rebuilt?.valid){for(const edge of [true,false])for(const g of ordered)paint(g,edge);}
+  else for(const kind of ['minor','street','main','highway']){const batches=ordered.filter(g=>g.kind===kind);for(const edge of [true,false])for(const g of batches)paint(g,edge);}
   if(layers.isolatedRoads){ctx.beginPath();for(const l of visibleRoads)if(l.uncertain)path(ctx,displayLine(l,scale),xy);ctx.lineWidth=1.15;ctx.strokeStyle='#786f64';ctx.lineCap='butt';ctx.setLineDash([3,3]);ctx.stroke();ctx.setLineDash([]);}
   // Lazily index the review overlay only when a player asks for it. Use
   // hollow marks, not line segments: these are not validated road links.
@@ -331,7 +337,7 @@ export function drawMapScene(canvas,data,view,{points=data.points,route=null,sel
   const studio=geo?(view.studioEdits===undefined?publishedStudioEdits(data.geometry,indexed):view.studioEdits):null;
   // Culling and rasterization are independent of markers and mission state.
   if(geo){
-    const style=[studio?.key,navigation,layers.terrain,layers.buildings,layers.roads,layers.districts,layers.isolatedRoads,layers.landRepairs,layers.allRoads,layers.roadGaps,layers.reviewedRoadDraft,layers.majorClassDraft,layers.crossClassGaps].join('|');
+    const style=[studio?.key,navigation,layers.terrain,layers.buildings,layers.roads,layers.districts,layers.isolatedRoads,layers.landRepairs,layers.allRoads,layers.roadGaps,layers.reconstructedRoads,layers.originalRoads,layers.reviewedRoadDraft,layers.majorClassDraft,layers.crossClassGaps].join('|');
     const cached=cachedBasemap(canvas,ctx,{geometry:data.geometry,w,h,dpr,scale,invert,style,interacting:view.interacting},(base,bw,bh,bxy,bounds)=>drawBaseGeometry(base,indexed,palette,layers,navigation,scale,bw,bh,bxy,bounds,studio));
     if(!cached)drawBaseGeometry(ctx,indexed,palette,layers,navigation,scale,w,h,xy,visible,studio);
   }else{ctx.fillStyle='#e9dfc4';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#c8c0a8';ctx.lineWidth=.6;for(let x=0;x<w;x+=35){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}for(let y=0;y<h;y+=35){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}}

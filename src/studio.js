@@ -1,6 +1,6 @@
-import {drawMapScene,makeView,mapIndex,mapTransform,studioRoadCatalog,publishedStudioEdits,bindMapCanvas,zoomAt,TERRAIN_PALETTE} from './map-view.js?v=0.6.10';
-import {emptyStudio,prepareStudioEdits,roadKey,nearestStudioRoads,terrainJoinRing,mergeStudioShapes,studioShape,validateRing,STUDIO_KEY,buildingFootprints} from './studio-edits.js?v=0.6.10';
-import {weldVertices} from './studio-topology.js?v=0.6.10';
+import {drawMapScene,makeView,mapIndex,mapTransform,studioRoadCatalog,publishedStudioEdits,bindMapCanvas,zoomAt,TERRAIN_PALETTE} from './map-view.js?v=0.6.11';
+import {emptyStudio,prepareStudioEdits,roadKey,nearestStudioRoads,terrainJoinRing,mergeStudioShapes,studioShape,validateRing,STUDIO_KEY,buildingFootprints} from './studio-edits.js?v=0.6.11';
+import {weldVertices} from './studio-topology.js?v=0.6.11';
 import {geometryFingerprint} from './map-quality.js';
 import {boundsOf} from './map-engine.js';
 import {spatialIndex} from './map-performance.js';
@@ -51,7 +51,7 @@ function chooseMerge(b){
  refresh();
 }
 function tap({x,y}){
- if(!raw||$('compare').checked||tool==='pan')return;
+ if(!raw||$('compare').checked||tool==='pan')return;if($('original-roads').checked&&['road','connect'].includes(tool)){error('Turn off Original roads only to edit the rebuilt network.');return;}
  const t=transform(),p=t.invert(x,y),tol=12/t.scale;
  error('');
  if(tool==='road'){
@@ -115,7 +115,7 @@ function tap({x,y}){
 }
 function draw(){
  if(!data)return;
- view.studioEdits=$('compare').checked?base:prepared;view.layers.landRepairs=$('source-fixes').checked;view.layers.roads=$('show-roads').checked;view.layers.buildings=$('show-buildings').checked;
+ view.studioEdits=$('compare').checked?base:prepared;view.layers.landRepairs=$('source-fixes').checked;view.layers.roads=$('show-roads').checked;view.layers.originalRoads=$('original-roads').checked;view.layers.buildings=$('show-buildings').checked;
  drawMapScene(canvas,data,view,{points:[],showPins:false});
  if($('compare').checked)return;
  const t=transform(),ctx=canvas.getContext('2d'),W=canvas.clientWidth,H=canvas.clientHeight;
@@ -154,7 +154,7 @@ function refresh(){
  options($('road-candidates'),candidates.map(c=>c.road.kind+' · '+(c.road.name||roadKey(c.road))),'Click a road first');
  if(selection)$('road-candidates').value=String(candidates.indexOf(selection));
  $('road-info').textContent=selection?selection.road.coords.length+' points · segment '+(selection.edge+1)+' of '+(selection.road.coords.length-1)+(selection.road.draft?' · Estimated connection':' · Source geometry'):'No road selected';
- $('apply-road').disabled=!selection||$('compare').checked||!$('show-roads').checked;
+ $('apply-road').disabled=!selection||$('compare').checked||$('original-roads').checked||!$('show-roads').checked;
  options($('boundary-candidates'),boundaries.map(b=>b.fill+' · '+(b.ringIndex?'inner ring':'outer boundary')+' · '+b.ring.length+' points'),'Click a boundary');
  if(boundary&&boundaries.includes(boundary))$('boundary-candidates').value=String(boundaries.indexOf(boundary));
  $('vertex-status').textContent=tool==='merge'?(mergeKeys.length===0?'Select first shape edge':mergeKeys.length===1?'Selected '+studioShape(data.geometry,prepared,mergeKeys[0]).fill+' · select second shape edge':'Merged '+mergePreview.fill+' outline · '+mergePreview.rings.length+' ring(s)'):tool==='join'?(vertices.length===0?'Choose the first shape':vertices.length===1?'Choose the second shape':'Preview ready — adjust width or save'):(boundary?boundary.layer+' boundary · ':'')+vertices.length+' points'+(moving>=0?(vertexMode==='weld'?' · click target vertex':' · click new position'):vertexMode==='weld'?' · select a vertex to join':'');
@@ -206,7 +206,7 @@ $('vertex-back').onclick=()=>{if(tool==='merge'){mergeKeys.pop();mergePreview=nu
 $('cancel-shape').onclick=()=>{clearSelection();refresh();};
 $('save-shape').onclick=()=>{let e;const id=editingId||uid();if(tool==='merge'){if(!mergePreview)return;if(commit([...raw.edits,mergePreview])){clearSelection();refresh();}return;}if(tool==='join'){try{e={id,type:'terrain',fill:$('terrain-kind').value,ring:joinRing()};}catch(err){error(err.message);return;}}else if(tool==='boundary'){if(!boundary)return;if(boundary.layer==='draft'){const old=raw.edits.find(x=>x.id===id);if(!old)return;if(old.type==='merge'){const rings=clone(old.rings);rings[boundary.ringIndex]=vertices;e={...old,rings};}else e={...old,ring:vertices};}else e={id,type:'ring',layer:boundary.layer,polygon:boundary.polygon,ringIndex:boundary.ringIndex,fingerprint:geometryFingerprint(boundary.ring),ring:vertices};}else if(tool==='connect')e={id,type:'link',kind:$('link-kind').value,coords:vertices};else e={id,type:'terrain',fill:$('terrain-kind').value,ring:vertices};if(commit(raw.edits.some(x=>x.id===id)?raw.edits.map(x=>x.id===id?e:x):[...raw.edits,e])){clearSelection();refresh();}};
 $('undo').onclick=()=>{if(undo.length){redo.push(raw);restore(undo.pop());}};$('redo').onclick=()=>{if(redo.length){undo.push(raw);restore(redo.pop());}};
-$('lock-map').onchange=e=>lockMap(e.target.checked);$('join-width').oninput=e=>{$('join-width-value').textContent=e.target.value+' px';draw();};$('compare').onchange=refresh;$('source-fixes').onchange=draw;$('show-roads').onchange=refresh;$('show-buildings').onchange=refresh;
+$('lock-map').onchange=e=>lockMap(e.target.checked);$('join-width').oninput=e=>{$('join-width-value').textContent=e.target.value+' px';draw();};$('compare').onchange=refresh;$('source-fixes').onchange=draw;$('show-roads').onchange=refresh;$('original-roads').onchange=refresh;$('show-buildings').onchange=refresh;
 $('zoom-in').onclick=()=>{zoomAt(view,1.35,canvas.clientWidth/2,canvas.clientHeight/2,canvas.clientWidth,canvas.clientHeight);draw();};
 $('zoom-out').onclick=()=>{zoomAt(view,1/1.35,canvas.clientWidth/2,canvas.clientHeight/2,canvas.clientWidth,canvas.clientHeight);draw();};
 $('fit-map').onclick=()=>{Object.assign(view,{focus:null,zoom:1,dx:0,dy:0});draw();};

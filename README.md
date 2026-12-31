@@ -192,3 +192,28 @@ The separately pinned layer retains the original map coordinates and existing
 Studio draft snapshot. Buildings appear when zoomed in, can be disabled in map
 layers, and can be selected and edited in Studio. Coverage is incomplete;
 footprints do not establish interior access, gameplay availability, or routes.
+
+### Road network reconstruction (v0.6.11)
+
+The default atlas now uses an additional, independently switchable cartographic
+continuity layer generated from the existing CC BY 4.0 Open GTA 6 Map vectors.
+The snapshot-bound layer extends 54 pairs of facing road endpoints and 1,387
+short, transverse junction gaps, and promotes 37 lower-class source fragments
+that form a continuous corridor between matching major-road anchors. Three
+long/unsupported water crossings were rejected. The source lines, mission
+routing graph, collectible progress and Studio snapshot are unchanged.
+
+Uniform major-road widths and a two-pass casing/interior renderer reduce the
+appearance of fractured segments and dark junction caps. Smaller road classes
+remain hidden at overview zoom. The Map layers menu offers **Rebuilt road
+network (estimated)** and **Original roads only (comparison)**. The Studio
+catalog includes the proposed connectors with their original stable draft IDs
+so they can be reviewed, removed, or reclassified. Existing player-reviewed
+roads remain active. Inferred links are visual estimates, not confirmed
+in-game paths or routing shortcuts. Grade separations and exact road access
+remain unverified.
+
+Regenerate the pinned layer with `node tools/reconstruct-road-display.mjs`
+after deliberately reviewing a changed source snapshot. A source signature
+mismatch disables the generated layer rather than attaching corrections to
+the wrong roads.
