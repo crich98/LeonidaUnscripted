@@ -10,7 +10,7 @@ import {buildCategoryGroups,setCategoryVisibility,createAtlasFilter,groupCategor
 import {nextStep,progressGate,markStep,markPreparation,resolveLiveEvent,directorState} from './mission-progress.js';
 import {iconKey,glyphSVG} from './map-icons.js';
 import {locationDetails,personalDetails,sourceLabel,GUIDE_SOURCES} from './location-details.js';
-import {drawMapScene,bindMapCanvas,makeView,routeBounds,LEG_COLORS,CATEGORY_COLORS,CATEGORY_MARKS,TERRAIN_LEGEND,TERRAIN_PALETTE,NAVIGATION_PALETTE,ROAD_STYLES,ROAD_LEGEND,mapGroupColor} from './map-view.js';
+import {drawMapScene,bindMapCanvas,makeView,routeBounds,LEG_COLORS,CATEGORY_COLORS,CATEGORY_MARKS,TERRAIN_LEGEND,TERRAIN_PALETTE,NAVIGATION_PALETTE,ROAD_STYLES,ROAD_LEGEND,mapGroupColor} from './map-view.js?v=0.6.9';
 
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

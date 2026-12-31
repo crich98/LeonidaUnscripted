@@ -87,3 +87,44 @@ test('locked canvas drags vertices without pan, ignores empty drags, supports ta
   view.panLocked=false;drag(50,50,80,90);assert.equal(view.dx,30);assert.equal(view.dy,40);
  }finally{globalThis.requestAnimationFrame=orig;}
 });
+
+test('topology: overlapping and edge-touching shapes merge; disconnected and corner-touching shapes reject',async()=>{
+ const {unionTerrainPolygons,signedArea,weldVertices}=await import('../src/studio-topology.js');
+ const square=(x,y,w=4,h=4)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+ const a=[square(0,0)],b=[square(2,0)];
+ assert.equal(signedArea(unionTerrainPolygons(a,b)[0]),24);
+ assert.equal(signedArea(unionTerrainPolygons(a,[square(4,0)])[0]),32);
+ assert.equal(signedArea(unionTerrainPolygons(a,[square(1,1,1,1)])[0]),16);
+ assert.throws(()=>unionTerrainPolygons(a,[square(8,0)]),/overlap|share an edge/);
+ assert.throws(()=>unionTerrainPolygons(a,[square(4,4)]),/touch|ambiguous/);
+ assert.deepEqual(weldVertices([[0,0],[1,0],[4,0],[4,4],[0,4]],1,2),[[0,0],[4,0],[4,4],[0,4]]);
+ assert.throws(()=>weldVertices(square(0,0),0,2),/adjacent/);
+ const donut=[square(0,0,10,10),square(2,2,4,4)];
+ const union=unionTerrainPolygons(donut,[square(0,0,3,3)]);
+ assert.equal(union.length,2);assert.equal(signedArea(union[0]),100);assert.equal(signedArea(union[1]),-15);
+});
+
+test('topology: source and draft merge preserves IDs and source holes, supports chained merges and undo by removing last merge',async()=>{
+ const {mergeStudioShapes,studioShape}=await import('../src/studio-edits.js');
+ const square=(x,y,w=4,h=4)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+ const geo={source:'open',roads:[],land:[{rings:[square(0,0,10,10),square(2,2,2,2)]},{rings:[square(10,0)]}],surface:[]};
+ const prep=edits=>prepareStudioEdits(geo,{...emptyStudio(geo),edits},new Map());
+ const a=mergeStudioShapes(geo,prep([]),['land:0','land:1'],'first');
+ const merged=prep([a]);assert.equal(merged.hiddenShapes.size,2);assert.equal(merged.mergedBase.length,1);assert.equal(merged.mergedBase[0].rings.length,2);
+ assert.equal(studioShape(geo,merged,'land:0'),null);
+ assert.deepEqual(prep(JSON.parse(JSON.stringify(merged.raw)).edits).raw,merged.raw);
+ const patch={id:'patch',type:'terrain',fill:'land',ring:square(13,1)};
+ const next=prep([a,patch]);const b=mergeStudioShapes(geo,next,['merge:first','terrain:patch'],'second');
+ const chained=prep([a,patch,b]);assert.equal(chained.hiddenShapes.size,4);assert.equal(chained.terrain.length+chained.mergedBase.length,1);
+ assert.equal(prep([a,patch]).terrain.length,1);assert.equal(geo.land.length,2);
+ assert.throws(()=>prep([b]),/missing/);
+});
+
+test('topology: enclosed water merges remain holes in their original mainland polygon',async()=>{
+ const {mergeStudioShapes,studioShape}=await import('../src/studio-edits.js');
+ const square=(x,y,w=4,h=4)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+ const geo={source:'open',roads:[],land:[{rings:[square(0,0,20,20),square(1,1),square(5,1)]}],surface:[]};
+ const prep=edits=>prepareStudioEdits(geo,{...emptyStudio(geo),edits},new Map());
+ const e=mergeStudioShapes(geo,prep([]),['hole:land:0:1','hole:land:0:2'],'water');
+ const d=prep([e]);assert.equal(d.mergedHoles.length,1);assert.equal(d.terrain.length,0);assert.equal(studioShape(geo,d,'land:0').rings.length,2);
+});

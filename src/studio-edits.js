@@ -1,5 +1,6 @@
 import {geometryFingerprint,roadLength} from './map-quality.js';
 import {boundsOf} from './map-engine.js';
+import {openRing,pointInPolygon,unionTerrainPolygons} from './studio-topology.js?v=0.6.9';
 export const STUDIO_KEY='lu:map-studio-v1';
 export const ROAD_TYPES=['highway','main','street','minor'];
 export const TERRAIN_TYPES=['land','water','park','urban','sand','paved','inland','shallow'];
@@ -31,16 +32,46 @@ export function validateRing(r,max=500){
  if(Math.abs(area)<.00001)throw Error('Shape must enclose an area.');
  return r;
 }
+// Stable shape IDs cover the original map and draft-created polygons.
+export function studioShape(g,prepared,key,includeHidden=false){
+ if(!includeHidden&&prepared.hiddenShapes?.has(key))return null;
+ if(prepared.shapes?.has(key))return prepared.shapes.get(key);
+ const h=/^hole:land:(\d+):(\d+)$/.exec(key);
+ if(h){const parent='land:'+h[1],j=Number(h[2]),r=g.land?.[Number(h[1])]?.rings?.[j];if(!j||!r||prepared.hiddenShapes?.has(parent))return null;return {key,fill:'inland',placement:'hole:'+parent,rings:[prepared.rings.get(parent+':'+j)?.ring||openRing(r)]};}
+ const m=/^(land|surface):(\d+)$/.exec(key);if(!m)return null;
+ const [,layer,i]=m,p=g[layer]?.[Number(i)];if(!p)return null;
+ const rings=p.rings.flatMap((r,j)=>prepared.hiddenShapes?.has('hole:'+key+':'+j)?[]:[prepared.rings.get(key+':'+j)?.ring||openRing(r)]);
+ for(const s of prepared.shapes?.values()||[])if(s.placement==='hole:'+key&&!prepared.hiddenShapes.has(s.key))rings.push(...s.rings);
+ return {key,fill:layer==='land'?'land':p.layer,placement:layer,rings};
+}
+function polygonBounds(rings){return boundsOf(rings[0]);}
+export function mergeStudioShapes(g,prepared,keys,id){
+ if(!Array.isArray(keys)||keys.length!==2||keys[0]===keys[1])throw Error('Choose two different shapes.');
+ const [a,b]=keys.map(k=>studioShape(g,prepared,k));if(!a||!b||a.fill!==b.fill||(a.placement.startsWith('hole:')||b.placement.startsWith('hole:'))&&a.placement!==b.placement)throw Error('Choose two shapes with the same fill (land, water, or matching terrain).');
+ return {id,type:'merge',sources:[...keys],fill:a.fill,rings:unionTerrainPolygons(a.rings,b.rings)};
+}
 export function prepareStudioEdits(g,raw,catalog){
  if(!raw)return null;
  if(raw.schema!=='leonida-map-studio-v1'||raw.snapshot!==studioSnapshot(g)||!Array.isArray(raw.edits)||raw.edits.length>1000)throw Error('Edit file does not match this map snapshot or is invalid.');
- const roads=new Map(),terrain=[],links=[],rings=new Map(),ids=new Set(),edits=[];
+ const roads=new Map(),terrain=[],links=[],rings=new Map(),ids=new Set(),edits=[],shapes=new Map(),hiddenShapes=new Set();
+ const staged={rings,shapes,hiddenShapes};
  for(const e of raw.edits){
   if(!e||typeof e.id!=='string'||e.id.length>100||ids.has(e.id))throw Error('Invalid or duplicate edit ID.');
   ids.add(e.id);
   if(e.type==='terrain'){
    if(!TERRAIN_TYPES.includes(e.fill))throw Error('Unknown terrain type.');
-   validateRing(e.ring);const ring=e.ring.map(p=>[...p]);terrain.push({rings:[ring],b:boundsOf(ring),fill:e.fill});edits.push({id:e.id,type:e.type,fill:e.fill,ring});
+   validateRing(e.ring);const ring=e.ring.map(p=>[...p]);const shape={key:'terrain:'+e.id,rings:[ring],b:boundsOf(ring),fill:e.fill,placement:'overlay'};shapes.set(shape.key,shape);terrain.push(shape);edits.push({id:e.id,type:e.type,fill:e.fill,ring});
+  }else if(e.type==='merge'){
+   if(!Array.isArray(e.sources)||e.sources.length!==2||e.sources[0]===e.sources[1]||!e.sources.every(k=>typeof k==='string'))throw Error('Merge requires two different source shapes.');
+   const [a,b]=e.sources.map(k=>studioShape(g,staged,k));if(!a||!b||a.fill!==b.fill||a.fill!==e.fill||(a.placement.startsWith('hole:')||b.placement.startsWith('hole:'))&&a.placement!==b.placement)throw Error('Merge source is missing or has a different fill.');
+   if(!Array.isArray(e.rings)||!e.rings.length||e.rings.length>1000||e.rings.reduce((n,r)=>n+(Array.isArray(r)?r.length:0),0)>30000)throw Error('Invalid merged outline.');
+   const result=e.rings.map(r=>validateRing(r,6000).map(p=>[...p]));
+   for(const hole of result.slice(1))if(pointInPolygon(hole[0],[result[0]])!==1)throw Error('Merged hole must remain inside its outline.');
+   const placement=a.placement===b.placement?a.placement:a.placement==='overlay'?b.placement:b.placement==='overlay'?a.placement:'overlay';
+   const shape={key:'merge:'+e.id,fill:e.fill,placement,rings:result,b:polygonBounds(result)};
+   e.sources.forEach(k=>hiddenShapes.add(k));shapes.set(shape.key,shape);
+   if(placement==='overlay')terrain.push(shape);
+   edits.push({id:e.id,type:e.type,sources:[...e.sources],fill:e.fill,rings:result});
   }else if(e.type==='link'){
    if(!ROAD_TYPES.includes(e.kind)||!Array.isArray(e.coords)||e.coords.length<2||e.coords.length>500||!e.coords.every(point)||new Set(e.coords.map(p=>p.join(','))).size!==e.coords.length)throw Error('Draw a road with 2–500 distinct points.');
    const coords=e.coords.map(p=>[...p]);links.push({coords,kind:e.kind,b:boundsOf(coords),parts:[{coords}],length:roadLength(coords),link:true,continuous:true});
@@ -59,7 +90,7 @@ export function prepareStudioEdits(g,raw,catalog){
    edits.push({id:e.id,type:e.type,road:e.road,fingerprint:e.fingerprint,start:e.start,end:e.end,kind:e.kind});
   }else throw Error('Unknown edit type.');
  }
- return {raw:{schema:raw.schema,snapshot:raw.snapshot,edits},roads,terrain,links,rings,key:geometryFingerprint(edits)};
+ return {raw:{schema:raw.schema,snapshot:raw.snapshot,edits},roads,terrain:terrain.filter(p=>!hiddenShapes.has(p.key)),links,rings,shapes,hiddenShapes,mergedBase:[...shapes.values()].filter(p=>['land','surface'].includes(p.placement)&&!hiddenShapes.has(p.key)),mergedHoles:[...shapes.values()].filter(p=>p.placement.startsWith('hole:')&&!hiddenShapes.has(p.key)&&!hiddenShapes.has(p.placement.slice(5))),key:geometryFingerprint(edits)};
 }
 export function applyStudioRoad(r,prepared){
  const overrides=prepared?.roads.get(roadKey(r));if(!overrides)return [r];

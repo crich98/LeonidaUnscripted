@@ -1,5 +1,5 @@
 import publishedStudio from './studio-published.js';
-import {prepareStudioEdits,applyStudioRoad,roadKey} from './studio-edits.js';
+import {prepareStudioEdits,applyStudioRoad,roadKey} from './studio-edits.js?v=0.6.9';
 import {roadReviewDraft,majorClassDraft} from './road-review-draft.js';
 import {atlasGroupId,atlasGroupInfo,atlasGroupColor} from './atlas-filters.js';
 import {boundsOf,projectPoint,isAligned} from './map-engine.js';
@@ -244,13 +244,16 @@ export function publishedStudioEdits(geometry,indexed=mapIndex(geometry)){
 }
 function drawBaseGeometry(ctx,indexed,palette,layers,navigation,scale,w,h,xy,visible,studio){
   let ix=indexed.index;
-  if(studio?.rings.size){
+  if(studio?.rings.size||studio?.hiddenShapes?.size){
     if(!studio.terrainIndex){
       const replace=(layer,polys)=>polys.map((p,i)=>{
-        let changed=false;const rings=p.rings.map((r,j)=>{const edit=studio.rings.get(layer+':'+i+':'+j);if(!edit)return r;changed=true;return edit.ring;});
+        if(studio.hiddenShapes?.has(layer+':'+i))return null;
+        let changed=false;const rings=p.rings.flatMap((r,j)=>{if(studio.hiddenShapes?.has('hole:'+layer+':'+i+':'+j)){changed=true;return [];}const edit=studio.rings.get(layer+':'+i+':'+j);if(!edit)return [r];changed=true;return [edit.ring];});
+        for(const h of studio.mergedHoles||[])if(h.placement==='hole:'+layer+':'+i){changed=true;rings.push(...h.rings);}
         return changed?{...p,rings,areas:rings.map(ringArea),b:rings.reduce((b,r)=>addBounds(b,boundsOf(r)),boundsOf(rings[0]))}:p;
-      });
+      }).filter(Boolean);
       const land=replace('land',indexed.land),surface=replace('surface',indexed.surface);
+      for(const p of studio.mergedBase||[]){const poly={...p,layer:p.fill,areas:p.rings.map(ringArea)};(p.placement==='land'?land:surface).push(poly);}
       studio.terrainIndex={...ix,land:spatialIndex(land),inland:spatialIndex(land.flatMap(p=>p.rings.slice(1).map(r=>({rings:[r],b:boundsOf(r)})))),surface:Object.fromEntries(['shallow',...SURFACE_ORDER].map(layer=>[layer,spatialIndex(surface.filter(p=>p.layer===layer))]))};
     }
     ix=studio.terrainIndex;

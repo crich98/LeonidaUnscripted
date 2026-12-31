@@ -179,3 +179,6 @@ Lock map disables panning, wheel and pinch movement while allowing explicit zoom
 
 ### v0.6.8 — Editor cache compatibility
 Versioned editor script and stylesheet URLs prevent older cached code from loading with the new toolbar. The offline cache includes the versioned resources.
+
+### v0.6.9 — Topology editing
+Merge shapes selects two touching or overlapping matching-fill outlines, removes internal seams, and preserves holes. For water holes in the same mainland polygon, the union remains a hole. Merged geometry is editable and sources are hidden, not deleted; undo/export retain the original source edits. Join vertices welds adjacent handles or snaps one handle onto a neighboring boundary. The original connector is renamed Fill gap. Disconnected or point-only shapes require aligning edges or adding a connector first.
